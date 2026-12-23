@@ -20,7 +20,9 @@ export const Portfolio = () => {
       <Title>Portfolio</Title>
       <Card title={`Open positions (${data.open.length})`}>
         {data.open.length ? (
-          <Table head={['Symbol', 'Side', 'Strategy', 'Legs', 'Contracts', 'Expires', 'Days left', 'Chance of profit', 'Max profit', 'Max loss', 'Take profit at', 'Stop loss at', 'Result now']}>
+          <Table head={['Symbol', 'Side', 'Strategy', 'Legs', 'Contracts', 'Expires', 'Days left', 'Chance of profit', 'Max profit', 'Max loss', 'Take profit at', 'Stop loss at', 'Result now']}
+            values={data.open.map((p) => [p.symbol, p.side, label(p.strategy), legs(p.legs), p.contracts, p.expiration, p.days_left, p.pop,
+              p.max_profit, p.risk, p.take_profit, p.stop_loss === null ? null : -p.stop_loss, p.pnl])}>
             {data.open.map((p) => (
               <tr key={p.id}>
                 <th scope="row">{p.symbol}</th>
@@ -44,7 +46,8 @@ export const Portfolio = () => {
       <PerformanceTables data={data.performance} />
       <Card title={`Closed trades (${data.closed.length})`}>
         {data.closed.length ? (
-          <Table head={['Symbol', 'Side', 'Strategy', 'Opened', 'Closed', 'Reason', 'Result']}>
+          <Table head={['Symbol', 'Side', 'Strategy', 'Opened', 'Closed', 'Reason', 'Result']}
+            values={data.closed.map((p) => [p.symbol, p.side, label(p.strategy), p.opened_on, p.closed_on, p.exit_reason, p.pnl])}>
             {data.closed.map((p) => (
               <tr key={p.id}>
                 <th scope="row">{p.symbol}</th>

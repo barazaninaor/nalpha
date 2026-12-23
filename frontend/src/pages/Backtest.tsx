@@ -4,7 +4,7 @@ import { EquityChart } from '../components/EquityChart'
 import { PerformanceTables } from '../components/PerformanceTables'
 import { ValidationCard, Verdict } from '../components/Verdict'
 import { Card, Loading, Table, Title } from '../components/ui'
-import { percent, shortDate, signedPercent, tone } from '../format'
+import { percent, shortDate, signedPercent, tone, verdictRank } from '../format'
 import type { BacktestRun } from '../types'
 
 export const Backtest = () => {
@@ -21,7 +21,13 @@ export const Backtest = () => {
         <ul>{results.caveats.map((c) => <li key={c}>{c}</li>)}</ul>
       </Card>
       <Card title="Experiments">
-        <Table head={['Experiment', 'Verdict', 'Trades', 'Win rate', 'Return', 'Per year', 'Worst drawdown', 'Sharpe', 'Profit factor', 'First half', 'Second half']}>
+        <Table head={['Experiment', 'Verdict', 'Trades', 'Win rate', 'Return', 'Per year', 'Worst drawdown', 'Sharpe', 'Profit factor', 'First half', 'Second half']}
+          values={[...data.map(({ name, results: r }) => {
+            const all = r.performance.overall
+            return [name, verdictRank(r.validation), all?.trades ?? 0, all?.win_rate, r.metrics.total_return_pct, r.metrics.cagr_pct,
+              r.metrics.max_drawdown_pct, r.metrics.sharpe, all?.profit_factor, r.first_half.total_return_pct, r.second_half.total_return_pct]
+          }), ['Holding SPY', null, null, null, results.benchmark.total_return_pct, results.benchmark.cagr_pct,
+            results.benchmark.max_drawdown_pct, results.benchmark.sharpe]]}>
           {data.map((r) => {
             const m = r.results.metrics
             const all = r.results.performance.overall

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Children, useState, type ReactNode } from 'react'
 
 export const Title = ({ children, note }: { children: ReactNode; note?: ReactNode }) => (
   <header className="page-title">
@@ -49,27 +49,52 @@ export const Loading = ({ slow, error }: { slow?: boolean; error?: string }) =>
     </div>
   )
 
-type Sort = { by: string; down: boolean }
+export type Value = string | number | null | undefined
 
-/** Column headings listed in `keys` become buttons that sort by that column. */
-export const Table = ({ head, children, keys = {}, sort, onSort }: {
-  head: ReactNode[]; children: ReactNode; keys?: Record<number, string>; sort?: Sort; onSort?: (by: string) => void
-}) => (
-  <div className="table-wrap">
-    <table>
-      <thead><tr>{head.map((cell, i) => {
-        const active = sort && keys[i] === sort.by
-        return (
-          <th key={i} scope="col" aria-sort={active ? (sort.down ? 'descending' : 'ascending') : undefined}>
-            {keys[i] ? (
-              <button className={`sort ${active ? 'on' : ''}`} onClick={() => onSort?.(keys[i])}>
+/** Empty values stay at the bottom in both directions, and numbers come before text. */
+const compare = (x: Value, y: Value, down: boolean) => {
+  const [noX, noY] = [x == null || x === '', y == null || y === '']
+  if (noX || noY) return Number(noX) - Number(noY)
+  const order = typeof x === 'number' && typeof y === 'number' ? x - y
+    : typeof x === 'string' && typeof y === 'string' ? x.localeCompare(y)
+      : typeof x === 'number' ? -1 : 1
+  return down ? -order : order
+}
+
+const DATE = /^\d{4}-\d\d-\d\d/
+/** Numbers and dates start from the highest, text starts from A. */
+const startsDown = (values: Value[]) => {
+  const first = values.find((v) => v != null && v !== '')
+  return typeof first === 'number' || DATE.test(String(first))
+}
+
+/** Sorts by any column. `values` holds the raw value of every cell, one list per row in `children`.
+ *  The first `pinned` rows always stay on top. */
+export const Table = ({ head, values, children, sortBy, pinned = 0 }: {
+  head: string[]; values: Value[][]; children: ReactNode; sortBy?: number; pinned?: number
+}) => {
+  const [sort, setSort] = useState(sortBy === undefined ? null : { by: sortBy, down: true })
+  const rows = Children.toArray(children)
+  const order = rows.map((_, i) => i)
+  if (sort) order.sort((a, b) =>
+    Number(b < pinned) - Number(a < pinned) || compare(values[a][sort.by], values[b][sort.by], sort.down) || a - b)
+  const choose = (by: number) =>
+    setSort({ by, down: sort?.by === by ? !sort.down : startsDown(values.map((v) => v[by])) })
+  return (
+    <div className="table-wrap">
+      <table>
+        <thead><tr>{head.map((cell, i) => {
+          const active = sort?.by === i
+          return (
+            <th key={i} scope="col" aria-sort={active ? (sort.down ? 'descending' : 'ascending') : undefined}>
+              <button className={`sort ${active ? 'on' : ''}`} onClick={() => choose(i)}>
                 {cell} <span aria-hidden="true">{active ? (sort.down ? '▼' : '▲') : '↕'}</span>
               </button>
-            ) : cell}
-          </th>
-        )
-      })}</tr></thead>
-      <tbody>{children}</tbody>
-    </table>
-  </div>
-)
+            </th>
+          )
+        })}</tr></thead>
+        <tbody>{order.map((i) => rows[i])}</tbody>
+      </table>
+    </div>
+  )
+}

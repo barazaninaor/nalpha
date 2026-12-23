@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import { useApi } from '../api'
-import { Badge, Card, Loading, Table, Title } from '../components/ui'
+import { Badge, Card, Loading, Table, Title, type Value } from '../components/ui'
 import { agentName, dateTime, label } from '../format'
 import type { Cycle, ScannerRow } from '../types'
 
@@ -14,38 +14,25 @@ const outcome = (row: ScannerRow) => {
 }
 
 const HEAD = ['Symbol', 'Group', 'Price', 'IV Rank', 'IV / realised', 'Forecast', 'Outcome', 'Reason']
-const KEYS = { 0: 'symbol', 1: 'group', 2: 'price', 3: 'iv_rank', 4: 'iv_hv_ratio', 5: 'forecast', 6: 'outcome' }
 
-const sortValue = (row: ScannerRow, by: string): unknown =>
-  by === 'symbol' ? row.symbol
-    : by === 'group' ? row.group
-      : by === 'forecast' ? row.agents.analyst?.score
-        : by === 'outcome' ? label(outcome(row).report.verdict)
-          : row.agents.screener.details[by]
-
-/** Symbols without a value stay at the bottom in both directions. */
-const compare = (by: string, down: boolean) => (a: ScannerRow, b: ScannerRow) => {
-  const [x, y] = [sortValue(a, by), sortValue(b, by)]
-  if (x == null || y == null) return Number(x == null) - Number(y == null) || a.symbol.localeCompare(b.symbol)
-  const order = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))
-  return (down ? -order : order) || a.symbol.localeCompare(b.symbol)
+const cells = (row: ScannerRow): Value[] => {
+  const { report } = outcome(row)
+  const facts = row.agents.screener.details as Record<string, Value>
+  return [row.symbol, row.group && label(row.group), facts.price, facts.iv_rank, facts.iv_hv_ratio, row.agents.analyst?.score,
+    label(report.verdict), report.reasons[0]]
 }
 
 export const Scanner = () => {
   const { data, error, slow } = useApi<{ cycle: Cycle | null; symbols: ScannerRow[] }>('/scanner')
-  const [sort, setSort] = useState({ by: 'iv_rank', down: true })
   const [open, setOpen] = useState<string | null>(null)
   if (!data) return <Loading slow={slow} error={error} />
   if (!data.cycle) return <><Title>Scanner</Title><Card><p className="muted">The market has not been scanned yet.</p></Card></>
-  const rows = [...data.symbols].sort(compare(sort.by, sort.down))
-  const text = ['symbol', 'group', 'outcome']
-  const onSort = (by: string) => setSort({ by, down: by === sort.by ? !sort.down : !text.includes(by) })
   return (
     <>
       <Title note={`Scan of ${dateTime(data.cycle.started_at)}. Select a symbol to see what each agent said.`}>Scanner</Title>
       <Card>
-        <Table head={HEAD} keys={KEYS} sort={sort} onSort={onSort}>
-          {rows.map((row) => {
+        <Table head={HEAD} values={data.symbols.map(cells)} sortBy={HEAD.indexOf('IV Rank')}>
+          {data.symbols.map((row) => {
             const { report } = outcome(row)
             const facts = row.agents.screener.details
             const view = row.agents.analyst

@@ -33,7 +33,8 @@ export const Agents = () => {
       {!detail ? <Loading error={detailError} /> : (
         <Card>
           {detail.cycle.error && <p className="down">This run failed: {detail.cycle.error}</p>}
-          <Table head={['Agent', 'Symbol', 'Verdict', 'Score', 'Reasons']}>
+          <Table head={['Agent', 'Symbol', 'Verdict', 'Score', 'Reasons']}
+            values={shown.map((r) => [agentName(r.agent), r.symbol, label(r.verdict), r.score, r.reasons.join('. ')])}>
             {shown.map((r) => (
               <tr key={r.id}>
                 <td>{agentName(r.agent)}</td>

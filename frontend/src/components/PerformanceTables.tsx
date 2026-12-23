@@ -2,8 +2,10 @@ import { label, money, percent, signedMoney, tone } from '../format'
 import type { Performance, Summary } from '../types'
 import { Card, Table } from './ui'
 
-const Rows = ({ rows }: { rows: Record<string, Summary> }) => (
-  <Table head={['', 'Trades', 'Win rate', 'Predicted', 'Average win', 'Average loss', 'Profit factor', 'Days', 'Result']}>
+const Rows = ({ rows, pinned }: { rows: Record<string, Summary>; pinned?: number }) => (
+  <Table pinned={pinned} head={['Name', 'Trades', 'Win rate', 'Predicted', 'Average win', 'Average loss', 'Profit factor', 'Days', 'Result']}
+    values={Object.entries(rows).map(([name, s]) => [label(name), s.trades, s.win_rate, s.predicted_pop, s.average_win, s.average_loss,
+      s.profit_factor, s.average_days, s.pnl])}>
     {Object.entries(rows).map(([name, s]) => (
       <tr key={name}>
         <th scope="row">{label(name)}</th>
@@ -23,7 +25,7 @@ const Rows = ({ rows }: { rows: Record<string, Summary> }) => (
 export const PerformanceTables = ({ data }: { data: Performance }) =>
   data.overall && (
     <>
-      <Card title="Results by strategy"><Rows rows={{ all_trades: data.overall, ...data.by_strategy }} /></Card>
+      <Card title="Results by strategy"><Rows pinned={1} rows={{ all_trades: data.overall, ...data.by_strategy }} /></Card>
       <Card title="Results by forecast">
         <Rows rows={data.by_direction} />
         {data.forecast && (

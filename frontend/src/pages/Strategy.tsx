@@ -23,7 +23,7 @@ export const Strategy = () => {
     <>
       <Title note="IV Rank picks the row, the forecast picks the column. If nothing qualifies, the system holds cash.">Strategy</Title>
       <Card>
-        <Table head={['IV Rank', 'Bullish', 'Neutral', 'Bearish']}>
+        <Table head={['IV Rank', 'Bullish', 'Neutral', 'Bearish']} values={MATRIX.map((row) => [parseInt(row[0]) || 0, ...row.slice(1)])}>
           {MATRIX.map(([rank, ...cells]) => <tr key={rank}><th scope="row">{rank}</th>{cells.map((c, i) => <td key={i}>{c}</td>)}</tr>)}
         </Table>
       </Card>
@@ -36,7 +36,8 @@ export const Strategy = () => {
       </Card>
       {sections.map(([name, values]) => (
         <Card key={name} title={label(name)}>
-          <Table head={['Setting', 'Value']}>
+          <Table head={['Setting', 'Value']}
+            values={Object.entries(values).map(([key, value]) => [label(key), typeof value === 'number' ? value : show(value)])}>
             {Object.entries(values).map(([key, value]) => <tr key={key}><th scope="row">{label(key)}</th><td className="wide">{show(value)}</td></tr>)}
           </Table>
         </Card>
