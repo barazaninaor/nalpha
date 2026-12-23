@@ -4,7 +4,7 @@ export const signedMoney = (value: number) => (value > 0 ? '+' : '') + money(val
 export const percent = (value: number, digits = 1) => `${value.toFixed(digits)}%`
 export const signedPercent = (value: number, digits = 1) => (value > 0 ? '+' : '') + percent(value, digits)
 export const label = (value: string) => {
-  const text = value.replaceAll('_', ' ')
+  const text = value.replaceAll('_', ' ').replace(/\biv rank\b/i, 'IV Rank').replace(/\biv\b/i, 'IV').replace(/\bus\b/i, 'US')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 /** Names of agents: every word starts with a capital letter. */

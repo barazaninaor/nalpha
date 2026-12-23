@@ -49,10 +49,26 @@ export const Loading = ({ slow, error }: { slow?: boolean; error?: string }) =>
     </div>
   )
 
-export const Table = ({ head, children }: { head: ReactNode[]; children: ReactNode }) => (
+type Sort = { by: string; down: boolean }
+
+/** Column headings listed in `keys` become buttons that sort by that column. */
+export const Table = ({ head, children, keys = {}, sort, onSort }: {
+  head: ReactNode[]; children: ReactNode; keys?: Record<number, string>; sort?: Sort; onSort?: (by: string) => void
+}) => (
   <div className="table-wrap">
     <table>
-      <thead><tr>{head.map((cell, i) => <th key={i} scope="col">{cell}</th>)}</tr></thead>
+      <thead><tr>{head.map((cell, i) => {
+        const active = sort && keys[i] === sort.by
+        return (
+          <th key={i} scope="col" aria-sort={active ? (sort.down ? 'descending' : 'ascending') : undefined}>
+            {keys[i] ? (
+              <button className={`sort ${active ? 'on' : ''}`} onClick={() => onSort?.(keys[i])}>
+                {cell} <span aria-hidden="true">{active ? (sort.down ? '▼' : '▲') : '↕'}</span>
+              </button>
+            ) : cell}
+          </th>
+        )
+      })}</tr></thead>
       <tbody>{children}</tbody>
     </table>
   </div>

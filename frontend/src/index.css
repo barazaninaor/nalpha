@@ -115,6 +115,10 @@ footer b { color: #fff; }
 .button.plain { border-color: rgb(255 255 255 / 25%); background: rgb(255 255 255 / 4%); color: #fff; }
 .button.plain:hover { background: rgb(255 255 255 / 12%); color: #fff; }
 .link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; text-align: left; }
+.sort { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+.sort span { font-size: 11px; opacity: .55; }
+.sort:hover, .sort.on { color: #fff; }
+.sort.on span { color: var(--accent); opacity: 1; }
 .link:hover { text-decoration: underline; }
 .login { display: flex; flex-direction: column; gap: 20px; max-width: 400px; margin: 40px auto; }
 .login p { margin: 0; }

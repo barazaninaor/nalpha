@@ -76,10 +76,10 @@ class Screener:
 
         if rank >= self.sell_at:
             score = rank + 50 * min(max(ratio - 1, -1), 1)
-            reason = f"IV rank {rank:.0f}: options are expensive for this symbol, look to sell"
+            reason = f"IV Rank {rank:.0f}: options are expensive for this symbol, look to sell"
         else:
             score = (50 - rank) * 0.8
-            reason = f"IV rank {rank:.0f}: options are cheap for this symbol, look to buy"
+            reason = f"IV Rank {rank:.0f}: options are cheap for this symbol, look to buy"
         score += 2 if kind == "etf" else 0  # Option Alpha: an ETF wins when all else is equal
         return Report(self.name, "candidate", symbol, round(score, 1),
                       [reason, f"IV is {ratio:.2f}x realised volatility"], details)

@@ -18,7 +18,7 @@ PostgreSQL on Neon, in a project used only by Nalpha. Ten tables.
 |---|---|---|
 | `users` | a person who can log in | Authentication |
 | `system_state` | the single control row | Manual halt, starting capital, cash |
-| `iv_history` | implied volatility for a symbol on a day | IV rank needs a year of it, and it cannot be re-downloaded for free |
+| `iv_history` | implied volatility for a symbol on a day | IV Rank needs a year of it, and it cannot be re-downloaded for free |
 | `cycles` | one run of the engine | Audit trail, and a lock against two runs at once |
 | `agent_reports` | one agent's verdict on one subject in a cycle | Explains every decision |
 | `positions` | one options trade from open to close | The portfolio |

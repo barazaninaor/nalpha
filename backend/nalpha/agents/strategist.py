@@ -1,4 +1,4 @@
-"""Strategist: IV rank x direction picks the structure, then real quotes decide if it is worth trading."""
+"""Strategist: IV Rank x direction picks the structure, then real quotes decide if it is worth trading."""
 from __future__ import annotations
 
 from datetime import date
@@ -32,7 +32,7 @@ class StrategySelector:
     def by_matrix(self, iv_rank: float, direction: str, iv_hv_ratio: float, identity: str) -> str:
         if iv_rank >= self.config["iv_rank_sell"]:
             if iv_hv_ratio < self.config["min_iv_hv_ratio"]:
-                raise NoTrade("IV rank is high, but the symbol already moves more than IV implies")
+                raise NoTrade("IV Rank is high, but the symbol already moves more than IV implies")
             if direction == "bullish":
                 return "short_put_spread"
             if direction == "bearish":
@@ -41,14 +41,14 @@ class StrategySelector:
                 raise NoTrade("Too wild for a neutral trade")
             return "iron_butterfly" if iv_rank >= self.config["iv_rank_aggressive"] else "iron_condor"
         if not self.config["buy_premium"]:
-            raise NoTrade("IV rank is too low to sell premium, so hold cash")
+            raise NoTrade("IV Rank is too low to sell premium, so hold cash")
         if direction == "bullish":
             return "call_debit_spread"
         if direction == "bearish":
             return "put_debit_spread"
         if iv_rank <= self.config["iv_rank_calendar_max"] and identity != "speculative":
             return "calendar"
-        raise NoTrade("No direction, and IV rank suits neither selling nor a calendar")
+        raise NoTrade("No direction, and IV Rank suits neither selling nor a calendar")
 
 
 class ContractBuilder:
@@ -180,7 +180,7 @@ class Strategist:
             return Report(self.name, "no_trade", symbol, None, [str(reason)], {"strategy": strategy}), None
         return Report(
             self.name, "proposed", symbol, round(p.expected_value / p.max_loss * 100, 2),
-            [f"IV rank {p.iv_rank:.0f} and a {p.direction} view call for {strategy.replace('_', ' ')}",
+            [f"IV Rank {p.iv_rank:.0f} and a {p.direction} view call for {strategy.replace('_', ' ')}",
              f"Probability of profit {p.pop:.0%}, expected value {p.expected_value / p.max_loss:+.1%} of risk"],
             {"strategy": strategy, "net": round(p.net, 2), "max_profit": round(p.max_profit, 2),
              "max_loss": round(p.max_loss, 2), "pop": round(p.pop, 3),

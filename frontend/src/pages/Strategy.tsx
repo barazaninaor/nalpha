@@ -21,9 +21,9 @@ export const Strategy = () => {
   const sections = Object.entries(data).filter(([name, v]) => name !== 'universe' && v && typeof v === 'object')
   return (
     <>
-      <Title note="IV rank picks the row, the forecast picks the column. If nothing qualifies, the system holds cash.">Strategy</Title>
+      <Title note="IV Rank picks the row, the forecast picks the column. If nothing qualifies, the system holds cash.">Strategy</Title>
       <Card>
-        <Table head={['IV rank', 'Bullish', 'Neutral', 'Bearish']}>
+        <Table head={['IV Rank', 'Bullish', 'Neutral', 'Bearish']}>
           {MATRIX.map(([rank, ...cells]) => <tr key={rank}><th scope="row">{rank}</th>{cells.map((c, i) => <td key={i}>{c}</td>)}</tr>)}
         </Table>
       </Card>

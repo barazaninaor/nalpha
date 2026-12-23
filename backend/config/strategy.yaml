@@ -47,7 +47,7 @@ screener:
   min_price: 10                 # SWING: below $10 needs different treatment
   min_avg_volume: 250000        # SWING
   avg_volume_days: 63           # SWING: 3 months
-  min_iv_history_days: 200      # OA: IV rank looks back one year
+  min_iv_history_days: 200      # OA: IV Rank looks back one year
   earnings_blackout: true       # PROPOSED: no entry if earnings fall before the planned exit
   max_candidates: 15            # PROPOSED
 

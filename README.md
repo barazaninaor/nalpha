@@ -12,7 +12,7 @@ The system runs about every 30 minutes in New York market hours. Selling premium
 
 | Agent | Job |
 |---|---|
-| Screener | Finds liquid symbols, measures IV rank, avoids earnings |
+| Screener | Finds liquid symbols, measures IV Rank, avoids earnings |
 | Technical Analyst | Measures trend, levels, breakouts, gaps and volume |
 | Analyst | Turns those into a bullish, bearish or neutral forecast |
 | Strategist | Picks one of seven defined-risk structures and prices it on real quotes |
@@ -32,10 +32,10 @@ Decisions are plain rules, all in [`backend/config/strategy.yaml`](backend/confi
 | Full system, no stop loss | Rejected | 436 | 63.3% | -1.2% | 14.6% |
 | Full system, no limit on buying | Unproven | 745 | 53.2% | +15.0% | 12.4% |
 | Sell premium only | Rejected | 278 | 67.3% | -8.6% | 12.4% |
-| Sell premium only, from IV rank 30 | Rejected | 280 | 61.1% | -14.5% | 16.5% |
+| Sell premium only, from IV Rank 30 | Rejected | 280 | 61.1% | -14.5% | 16.5% |
 | Full system, ETFs only | Rejected | 437 | 57.7% | -3.3% | 11.6% |
 | No direction forecast | Rejected | 261 | 61.3% | -10.7% | 18.1% |
-| Iron condor, any IV rank | Rejected | 372 | 63.4% | -14.3% | 19.1% |
+| Iron condor, any IV Rank | Rejected | 372 | 63.4% | -14.3% | 19.1% |
 | Only short put spread | Rejected | 156 | 74.4% | -1.1% | 8.5% |
 | Only short call spread | Rejected | 90 | 54.4% | -14.8% | 16.2% |
 | Only iron condor | Rejected | 62 | 75.8% | +0.0% | 4.6% |

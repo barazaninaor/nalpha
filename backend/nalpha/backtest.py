@@ -107,10 +107,10 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
         "Full system, no stop loss": no_stops,
         "Full system, no limit on buying": unlimited,
         "Sell premium only": variant(buy_premium=False),
-        "Sell premium only, from IV rank 30": variant(buy_premium=False, iv_rank_sell=30),
+        "Sell premium only, from IV Rank 30": variant(buy_premium=False, iv_rank_sell=30),
         "Full system, ETFs only": etfs,
         "No direction forecast": neutral,
-        "Iron condor, any IV rank": variant(force_strategy="iron_condor"),
+        "Iron condor, any IV Rank": variant(force_strategy="iron_condor"),
     }
     for name in SINGLES:
         result[f"Only {name.replace('_', ' ')}"] = variant(only_strategies=[name])

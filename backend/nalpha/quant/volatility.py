@@ -4,7 +4,7 @@ import numpy as np
 
 
 def iv_rank(history: np.ndarray, current: float) -> float:
-    """Option Alpha IV rank: where today sits between the year's low and high, 0 to 100."""
+    """Option Alpha IV Rank: where today sits between the year's low and high, 0 to 100."""
     low, high = min(float(history.min()), current), max(float(history.max()), current)
     return 50.0 if high <= low else (current - low) / (high - low) * 100
 
