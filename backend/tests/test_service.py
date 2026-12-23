@@ -160,7 +160,20 @@ def test_there_is_only_ever_one_login(db, monkeypatch):
 
     from nalpha import cli
     monkeypatch.setattr(cli, "session", lambda: nullcontext(db))
-    monkeypatch.setattr(cli.getpass, "getpass", lambda _: "nine-char")
+    monkeypatch.setattr(cli, "read_password", lambda _: "nine-char")
     cli.set_login(Namespace(email="First@example.com"))
     cli.set_login(Namespace(email="Second@example.com"))
     assert [u.username for u in db.query(User)] == ["second@example.com"]
+
+
+def test_password_prompt_shows_stars_and_handles_backspace(monkeypatch, capsys):
+    import sys
+    from types import SimpleNamespace
+
+    from nalpha import cli
+    keys = iter("ab\bc\xe0Hd\r")
+    monkeypatch.setitem(sys.modules, "msvcrt", SimpleNamespace(getwch=lambda: next(keys)))
+    monkeypatch.setattr(sys, "platform", "win32")
+    monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: True))
+    assert cli.read_password("Password: ") == "acd"
+    assert "acd" not in capsys.readouterr().out

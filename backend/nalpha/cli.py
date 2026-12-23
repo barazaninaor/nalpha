@@ -20,11 +20,34 @@ def init_db(_: argparse.Namespace) -> None:
     print("Tables are ready")
 
 
+def read_password(prompt: str) -> str:
+    """Like getpass, but shows a * per character on Windows, so typing does not look frozen."""
+    if sys.platform != "win32" or not sys.stdin.isatty():
+        return getpass.getpass(prompt)
+    import msvcrt
+    print(prompt, end="", flush=True)
+    typed = ""
+    while (key := msvcrt.getwch()) not in "\r\n":
+        if key == "\x03":
+            raise KeyboardInterrupt
+        if key in "\x00\xe0":  # arrow and function keys send a second code
+            msvcrt.getwch()
+        elif key == "\b":
+            if typed:
+                typed = typed[:-1]
+                print("\b \b", end="", flush=True)
+        elif key.isprintable():
+            typed += key
+            print("*", end="", flush=True)
+    print()
+    return typed
+
+
 def set_login(args: argparse.Namespace) -> None:
     """The system has exactly one login. Running this again replaces it."""
     from nalpha.api.auth import hash_password
-    password = getpass.getpass("Password (at least 9 characters): ")
-    if password != getpass.getpass("Repeat password: "):
+    password = read_password("Password (at least 9 characters): ")
+    if password != read_password("Repeat password: "):
         sys.exit("The passwords do not match")
     try:
         hashed = hash_password(password)
