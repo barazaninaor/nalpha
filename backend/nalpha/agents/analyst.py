@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from nalpha.agents.technical import Signal
+from nalpha.agents.technical import ChartReader, Signal
 from nalpha.domain import Report
 
 
@@ -36,7 +36,8 @@ class Analyst:
         self.config = config["analyst"]
         self.identity = IdentityProfiler(self.config["identity"])
 
-    def review(self, symbol: str, technical: dict[str, Any], signals: dict[str, Signal], beta: float) -> Report:
+    def review(self, symbol: str, technical: dict[str, Any], signals: dict[str, Signal], beta: float,
+               rules: dict[str, float] | None = None) -> Report:
         weights = self.config["weights"]
         parts = {name: weights[name] * signals[name].value for name in weights}
         score = 100 * sum(parts.values()) / sum(weights.values())
@@ -48,6 +49,11 @@ class Analyst:
         # The course: two or three key factors are enough to explain a view.
         top = sorted((n for n in parts if parts[n]), key=lambda n: abs(parts[n]), reverse=True)[:3]
         reasons = [signals[n].note for n in top] or ["No signal stands out"]
+        timing = self.config.get("chart_timing")  # backtest experiments only
+        side = 1 if score > 0 else -1
+        if timing and direction != "neutral" and not ChartReader.confirms(side, timing, rules or {}):
+            direction = "neutral"
+            reasons.append("The chart rules do not confirm the direction")
         if traits:
             reasons.append(f"Identity: {identity} ({', '.join(traits)})")
         return Report(self.name, direction, symbol, round(score, 1), reasons,

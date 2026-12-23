@@ -105,6 +105,8 @@ Rules between agents:
 2. Exits are processed before entries, and exits are never blocked by entry limits or by a halt.
 3. Missing data means "no trade", never a guess.
 4. The Technical Analyst reports facts and the Analyst interprets them, so each can be tested alone.
+   ChartSchool's rules (`quant/indicators.py`) are reported by family and do not affect trades: on 37 symbols since
+   2004, none forecast direction both before and after 2016. Very narrow bands were followed by larger moves in both.
 
 ### Trading cycle
 

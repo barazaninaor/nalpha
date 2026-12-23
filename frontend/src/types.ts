@@ -62,6 +62,7 @@ export type BacktestRun = {
   results: {
     start: string; end: string; metrics: CurveMetrics; benchmark: CurveMetrics; first_half: CurveMetrics
     second_half: CurveMetrics; average_risk_pct: number; open_at_end: number; halted_on: string | null; performance: Performance; validation: Validation
+    falling_months?: { months: number; average_pct: number; market_pct: number; winning_pct: number }
     curve: CurvePoint[]; caveats: string[]
   }
 }

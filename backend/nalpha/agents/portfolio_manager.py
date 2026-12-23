@@ -129,7 +129,8 @@ class PortfolioManager:
             return None
         technical, signals = self.technical.review(symbol, bars)
         beta = volatility.beta(bars.close, benchmark.close)
-        return technical, self.analyst.review(symbol, technical.details, signals, beta)
+        rules = self.technical.charts.rules(symbol, bars) if self.config["analyst"].get("chart_timing") else None
+        return technical, self.analyst.review(symbol, technical.details, signals, beta, rules)
 
     def _enter(self, market: Market, portfolio: Portfolio, result: CycleResult, opened: int,
                closed: frozenset[str]) -> None:

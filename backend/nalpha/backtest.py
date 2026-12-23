@@ -9,10 +9,12 @@ import numpy as np
 
 from nalpha.agents import performance, validator
 from nalpha.agents.portfolio_manager import PortfolioManager
+from nalpha.agents.technical import candles
 from nalpha.broker.simulator import SimulatorBroker
 from nalpha.data.market import Bars
 from nalpha.data.synthetic import SyntheticMarket
 from nalpha.domain import Portfolio, Position
+from nalpha.quant import indicators
 
 CAVEATS = [
     "Prices and implied volatility are real. Option quotes are modelled, with an assumed skew and spread.",
@@ -37,11 +39,26 @@ def curve_metrics(values: np.ndarray, days: list[date]) -> dict[str, float]:
     }
 
 
+def falling_months(values: np.ndarray, spy: np.ndarray, days: list[date]) -> dict[str, float]:
+    """How the portfolio did in calendar months when the market fell. This is what steadiness means here."""
+    ends = [i for i in range(len(days)) if i + 1 == len(days) or days[i + 1].month != days[i].month]
+    own, market = (np.diff(x[[0, *ends]]) / x[[0, *ends[:-1]]] for x in (values, spy))
+    down = market < 0
+    if not down.any():
+        return {"months": 0, "average_pct": 0.0, "market_pct": 0.0, "winning_pct": 0.0}
+    return {"months": int(down.sum()), "average_pct": round(float(own[down].mean()) * 100, 2),
+            "market_pct": round(float(market[down].mean()) * 100, 2),
+            "winning_pct": round(float((own[down] > 0).mean()) * 100, 1)}
+
+
 def run(config: dict[str, Any], bars: dict[str, Bars], ivs: dict[str, dict[date, float]],
         earnings: dict[str, list[date]], start: date, end: date) -> dict[str, Any]:
     config = copy.deepcopy(config)
+    config["technical"]["chart_rules"] = False  # they explain, and do not trade. Skipping them saves time
     market = SyntheticMarket(bars, ivs, earnings, config["pricing"]["risk_free_rate"], config["backtest_model"])
     manager = PortfolioManager(config, SimulatorBroker(config))
+    if config["analyst"].get("chart_timing"):  # every rule looks only backwards, so computing once is safe
+        manager.technical.charts.history = {s: indicators.compute(candles(b)) for s, b in bars.items()}
     cash = float(config["execution"]["starting_cash"])
     portfolio = Portfolio(cash, cash)
     benchmark = bars[config["benchmark"]]
@@ -68,6 +85,7 @@ def run(config: dict[str, Any], bars: dict[str, Bars], ivs: dict[str, dict[date,
         "start": days[0].isoformat(), "end": days[-1].isoformat(),
         "metrics": metrics,
         "benchmark": holding,
+        "falling_months": falling_months(values, spy, days),
         "first_half": curve_metrics(values[:half], days[:half]),
         "second_half": curve_metrics(values[half:], days[half:]),
         "halted_on": days[int(np.argmax(halted))].isoformat() if halted.any() else None,
@@ -115,4 +133,19 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
     for name in SINGLES:
         result[f"Only {name.replace('_', ' ')}"] = variant(only_strategies=[name])
         result[f"Only {name.replace('_', ' ')}"]["risk"]["max_bought_risk_pct"] = None
+    bull = ["short_put_spread", "call_debit_spread"]
+    for name, strategies, timing in (
+            ("Bull put and bull call", bull, None),
+            ("Bull put and bull call, charts agree", bull, "agree"),
+            ("Bull put and bull call, on dips", bull, "dip"),
+            ("Bull put, bull call and bear call", [*bull, "short_call_spread"], None),
+            ("Bull put, bull call and bear call, charts agree", [*bull, "short_call_spread"], "agree")):
+        result[name] = variant(only_strategies=strategies)
+        result[name]["analyst"]["chart_timing"] = timing
+        result[name]["risk"]["max_bought_risk_pct"] = None
+    # Thirty years of SPY favoured selling further away with wider wings, where costs take a smaller share.
+    for name, strategies in (("Wide bull put, 16 delta", bull[:1]), ("Wide bull put and bull call", bull)):
+        result[name] = variant(only_strategies=strategies, wing_expected_move=1.0, min_credit_to_width=0.03)
+        result[name]["strategist"]["delta"]["spread_short"] = 0.16
+        result[name]["risk"]["max_bought_risk_pct"] = None
     return result

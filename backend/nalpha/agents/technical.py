@@ -9,9 +9,11 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
+import pandas as pd
 
 from nalpha.data.market import Bars
 from nalpha.domain import Report
+from nalpha.quant import indicators
 
 
 @dataclass
@@ -189,6 +191,58 @@ class VolumeReader:
         return Signal(0, "Record volume, but not at an extreme")
 
 
+def candles(bars: Bars) -> pd.DataFrame:
+    return pd.DataFrame({f: getattr(bars, f) for f in ("open", "high", "low", "close", "volume")},
+                        index=pd.DatetimeIndex(bars.days), dtype=float)
+
+
+class ChartReader:
+    """ChartSchool's rules, summed up by family.
+
+    Tested on 37 symbols since 2004, no rule forecast direction both before and after 2016. So they are
+    reported, and used to time entries only in backtest experiments.
+    """
+
+    def __init__(self) -> None:
+        self.history: dict[str, pd.DataFrame] = {}  # filled by the backtest, which would repeat the work daily
+
+    def rules(self, symbol: str, bars: Bars) -> dict[str, float]:
+        table = self.history.get(symbol)
+        if table is None:
+            table = indicators.compute(candles(bars))
+        row = table.loc[pd.Timestamp(bars.days[-1])]
+        return {str(name): round(float(value), 2) for name, value in row.items() if not np.isnan(value)}
+
+    @staticmethod
+    def families(rules: dict[str, float]) -> dict[str, float]:
+        """The average of each family. Averages, because rules of one family mostly repeat each other."""
+        found = {f: [rules[n] for n in names if n in rules] for f, names in indicators.FAMILIES.items()}
+        return {f: round(sum(v) / len(v), 2) for f, v in found.items() if v}
+
+    @staticmethod
+    def confirms(direction: int, timing: str, rules: dict[str, float]) -> bool:
+        """agree: trend and momentum point the same way and the price is not stretched.
+        dip: the trend points the same way and at least one pullback rule fires."""
+        family = {f: v * direction for f, v in ChartReader.families(rules).items()}
+        if family.get("trend", 0) < 0.5:
+            return False
+        if timing == "dip":
+            return any(rules.get(n, 0) * direction > 0 for n in indicators.FAMILIES["pullback"])
+        return family.get("momentum", 0) >= 0.25 and family.get("pullback", 0) >= 0
+
+    def review(self, symbol: str, bars: Bars) -> tuple[list[str], dict[str, Any]]:
+        rules = self.rules(symbol, bars)
+        families = self.families(rules)
+        state, rank = indicators.volatility_state(candles(bars))
+        notes = [f"Chart rules, {f}: {'bullish' if v > 0 else 'bearish'} ({v:+.2f})"
+                 for f, v in families.items() if abs(v) >= 0.3]
+        if state == "narrow":
+            notes.append(f"Bands are at their narrowest of the year (rank {rank:.0f}): larger moves often follow")
+        if state == "wide":
+            notes.append(f"Bands are at their widest of the year (rank {rank:.0f}): moves often calm down")
+        return notes, {"rules": rules, "families": families, "volatility": state, "band_rank": round(rank)}
+
+
 class TechnicalAnalyst:
     name = "technical_analyst"
 
@@ -198,6 +252,7 @@ class TechnicalAnalyst:
         self.trend, self.levels = TrendReader(self.config), LevelsMapper(self.config)
         self.breakouts, self.gaps = BreakoutDetector(self.config), GapReader(self.config)
         self.volume = VolumeReader()
+        self.charts = ChartReader()
 
     def review(self, symbol: str, bars: Bars) -> tuple[Report, dict[str, Signal]]:
         close = float(bars.close[-1])
@@ -226,5 +281,8 @@ class TechnicalAnalyst:
             "resistance": min(resistances, key=lambda z: z["price"], default=None),
             "signals": {k: {"value": round(s.value, 2), "note": s.note, **s.facts} for k, s in signals.items()},
         }
-        return Report(self.name, "measured", symbol, None, [s.note for s in signals.values() if s.value],
-                      details), signals
+        notes = [s.note for s in signals.values() if s.value]
+        if self.config["chart_rules"]:
+            extra, details["charts"] = self.charts.review(symbol, bars)
+            notes += extra
+        return Report(self.name, "measured", symbol, None, notes, details), signals

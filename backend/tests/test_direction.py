@@ -2,7 +2,8 @@ import numpy as np
 import pytest
 
 from nalpha.agents.analyst import Analyst
-from nalpha.agents.technical import TechnicalAnalyst, swing_points
+from nalpha.agents.technical import ChartReader, TechnicalAnalyst, candles, swing_points
+from nalpha.quant import indicators
 from tests.conftest import make_bars, wave
 
 
@@ -80,3 +81,28 @@ def test_analysis_ignores_older_history(config):
     a = TechnicalAnalyst(config).review("X", bars.upto(900))[0].details
     b = TechnicalAnalyst(config).review("X", bars)[0].details
     assert a == b
+
+
+def test_chart_rules_only_look_backwards():
+    rng = np.random.default_rng(3)
+    bars = make_bars(100 * np.exp(np.cumsum(rng.normal(0, 0.015, 500))), rng.uniform(1e6, 3e6, 500))
+    table = candles(bars)
+    whole, cut = indicators.compute(table), indicators.compute(table.iloc[:400])
+    assert whole.shape[1] == sum(len(f) for f in indicators.FAMILIES.values()) == 26
+    np.testing.assert_allclose(whole.iloc[:400].to_numpy(dtype=float), cut.to_numpy(dtype=float), atol=1e-9)
+    assert whole.abs().max().max() <= 1 + 1e-9 and not whole.iloc[-1].isna().any()
+
+
+def test_chart_rules_read_a_trend_and_are_only_reported(config):
+    up, down = (make_bars(wave(drift=d)) for d in (0.002, -0.002))
+    families = [TechnicalAnalyst(config).review("X", b)[0].details["charts"]["families"] for b in (up, down)]
+    assert families[0]["trend"] > 0.5 and families[1]["trend"] < -0.5
+    silent = {**config, "technical": {**config["technical"], "chart_rules": False}}
+    assert TechnicalAnalyst(silent).review("X", up)[1] == TechnicalAnalyst(config).review("X", up)[1]
+
+
+def test_timing_needs_the_trend():
+    trend = dict.fromkeys(indicators.FAMILIES["trend"], 1.0)
+    rising = trend | dict.fromkeys(indicators.FAMILIES["momentum"], 1.0)
+    assert ChartReader.confirms(1, "agree", rising) and not ChartReader.confirms(-1, "agree", rising)
+    assert ChartReader.confirms(1, "dip", trend | {"rsi_2": 1.0}) and not ChartReader.confirms(1, "dip", trend)
