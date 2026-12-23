@@ -268,13 +268,14 @@ def test_premium_can_be_sell_only(config):
 
 
 @pytest.mark.parametrize("direction,expected", [
-    ("bullish", "short_put_spread"), ("bearish", "short_call_spread"), ("neutral", "iron_condor")])
+    ("bullish", "short_put_spread"), ("bearish", "short_call_spread")])
 def test_current_method_sells_on_both_sides(make_market, direction, expected):
     current = strategy()
     selector = StrategySelector(current["strategist"])
     assert selector.select(85, direction, 1.2, "normal") == expected
-    with pytest.raises(NoTrade):
-        selector.select(20, direction, 1.2, "normal")
+    for rank, view in ((20, direction), (85, "neutral")):
+        with pytest.raises(NoTrade):
+            selector.select(rank, view, 1.2, "normal")
     proposal = build(current, make_market({"SPY": wave()}), expected)
     assert proposal.net > 0 and proposal.pop > 0.7 and proposal.max_loss > 0
 
@@ -291,3 +292,12 @@ def test_screener_skips_cheap_options_when_the_method_only_sells(config, make_ma
     config["strategist"]["buy_premium"] = False
     report = Screener(config).review(market, "SPY", "etf")
     assert report.verdict == "rejected" and "too low to sell" in report.reasons[0] and "iv_rank" in report.details
+
+
+def test_bear_call_waits_for_a_falling_market_and_symbol(make_market):
+    from nalpha.agents.portfolio_manager import PortfolioManager
+    up, down = np.linspace(100, 200, 700), np.linspace(200, 100, 700)
+    manager = PortfolioManager(strategy(), SimulatorBroker(strategy()))
+    blocked = {(m, s): manager._bear_blocked(make_market({"SPY": spy, "AAPL": stock}), "AAPL") is not None
+               for m, spy in (("up", up), ("down", down)) for s, stock in (("up", up), ("down", down))}
+    assert blocked == {("up", "up"): True, ("up", "down"): True, ("down", "up"): True, ("down", "down"): False}

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useApi } from '../api'
 import { EquityChart } from '../components/EquityChart'
+import { GoalCard } from '../components/GoalCard'
 import { PerformanceTables } from '../components/PerformanceTables'
 import { ValidationCard, Verdict } from '../components/Verdict'
 import { Card, Loading, Table, Title } from '../components/ui'
@@ -63,6 +64,7 @@ export const Backtest = () => {
         {results.halted_on && <p className="muted">Stopped opening trades on {shortDate(results.halted_on)}, when the 15% drawdown limit was reached.</p>}
         <EquityChart data={results.curve} />
       </Card>
+      <GoalCard results={results} />
       <ValidationCard data={results.validation} />
       <PerformanceTables data={results.performance} />
     </>

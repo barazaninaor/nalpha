@@ -11,7 +11,6 @@ from nalpha.api import auth
 from nalpha.api.main import app
 from nalpha.broker.ibkr import AccountRefused, IbkrPaperBroker, check_account
 from nalpha.broker.simulator import SimulatorBroker
-from nalpha.config import strategy
 from nalpha.db import (
     AgentReport,
     Base,
@@ -35,7 +34,8 @@ def db():
 
 
 @pytest.fixture
-def market(config, make_market):
+def market(config, make_market, monkeypatch):
+    monkeypatch.setattr(service, "strategy", lambda: config)
     return make_market({s: wave(size=0.02 + i / 5000) for i, s in enumerate(config["universe"])}, iv_now=0.31)
 
 
@@ -174,7 +174,7 @@ def test_pages_work_empty_and_after_a_cycle(client, db, config, market):
     assert all(client.get(p, headers=headers).status_code == 200 for p in pages)
     assert client.get(f"/cycles/{cycle.id}", headers=headers).json()["reports"]
     assert client.get("/dashboard", headers=headers).json()["open_positions"] == cycle.summary["opened"]
-    assert len(client.get("/scanner", headers=headers).json()["symbols"]) == len(strategy()["universe"])
+    assert len(client.get("/scanner", headers=headers).json()["symbols"]) == len(config["universe"])
 
 
 def test_halt_stops_entries(client, db, config, market):

@@ -47,14 +47,18 @@ No system earns money in every market state, and this document does not promise 
 
 **Where they disagree.** Option Alpha says direction carries little edge and that portfolio balance should drive it. Nalpha therefore uses direction as a *tilt*: it chooses between bullish, bearish and neutral structures, and the Risk Manager may still refuse a trade that unbalances the portfolio. The performance report measures whether the forecasts add anything (section 9).
 
+## Goal
+
+**[owner]**, December 2026: a steady income to live on. More than 10% a year is welcome, with no upper limit, but low volatility and results in falling markets come before beating SPY. The Backtest page checks each experiment against it: 10% a year, at most half of SPY's volatility, no average loss in falling months, and a profit in 70% of months. The last three limits are [proposed].
+
 ## 4. Response to every market state
 
 | IV Rank | Bullish | Neutral | Bearish |
 |---|---|---|---|
-| 50–100 | Short put spread (bull put) | Iron condor | Short call spread (bear call) |
+| 50–100 | Short put spread (bull put) | Hold cash | Short call spread (bear call), only when the market and the symbol are below their 200-day averages |
 | 0–50 | Hold cash | Hold cash | Hold cash |
 
-**[owner]**, December 2026: sell premium on both sides, so falling markets can pay too. The earlier method also bought spreads and calendars below IV Rank 50 and sold iron butterflies above 70. The code still supports them, and the backtests named "First method" use them.
+**[owner]**, December 2026: sell premium in the forecast direction, so falling markets can pay too, and use no iron condors. The earlier method also bought spreads and calendars below IV Rank 50 and sold iron butterflies above 70. The code still supports them, and the backtests named "First method" use them.
 
 **Universe.** 151 symbols whose options trade at least 10,000 contracts a day, plus a few ETFs from the first list that trade less. Volume was measured on one day, 23 December 2026 (`option-volume` command). Each contract is still checked for its own spread and open interest before a trade. If nothing qualifies, the system holds cash. That is a valid decision and is recorded.
 

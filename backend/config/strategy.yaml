@@ -197,8 +197,9 @@ analyst:
     aggressive_beta: 1.5        # PROPOSED
 
 strategist:
-  # OWNER: sell premium on both sides. Bull puts when bullish, bear calls when bearish, condors when neutral.
-  only_strategies: [short_put_spread, short_call_spread, iron_condor]
+  # OWNER: bull puts when bullish, bear calls when bearish and really falling, no condors.
+  only_strategies: [short_put_spread, short_call_spread]
+  bear_call_needs: both         # OWNER: both = the market and the symbol are below their 200-day averages
   buy_premium: false            # false = sell premium or hold cash
   iv_rank_sell: 50              # OA
   iv_rank_aggressive: 101       # OA: 70, where butterflies start. Above 100 means condors only

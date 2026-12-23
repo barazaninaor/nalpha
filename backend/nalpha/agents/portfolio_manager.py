@@ -13,9 +13,13 @@ from nalpha.agents.screener import Screener
 from nalpha.agents.strategist import Strategist
 from nalpha.agents.technical import TechnicalAnalyst
 from nalpha.broker.simulator import Broker, Fill
-from nalpha.data.market import Market
+from nalpha.data.market import Bars, Market
 from nalpha.domain import CREDIT, MULTIPLIER, Portfolio, Position, Proposal, Quote, Report
 from nalpha.quant import payoff, volatility
+
+
+def below_average(bars: Bars | None, days: int = 200) -> bool:
+    return bars is not None and len(bars) >= days and float(bars.close[-1]) < float(bars.close[-days:].mean())
 
 
 @dataclass
@@ -132,6 +136,15 @@ class PortfolioManager:
         rules = self.technical.charts.rules(symbol, bars) if self.config["analyst"].get("chart_timing") else None
         return technical, self.analyst.review(symbol, technical.details, signals, beta, rules)
 
+    def _bear_blocked(self, market: Market, symbol: str) -> str | None:
+        """Bear calls lose in a rising market, so they wait for one that falls."""
+        needs = self.config["strategist"].get("bear_call_needs")
+        if needs in ("market", "both") and not below_average(market.bars(self.config["benchmark"])):
+            return "Bearish, but the market is above its 200-day average, so no bear call"
+        if needs in ("symbol", "both") and not below_average(market.bars(symbol)):
+            return "Bearish, but the symbol is above its 200-day average, so no bear call"
+        return None
+
     def _enter(self, market: Market, portfolio: Portfolio, result: CycleResult, opened: int,
                closed: frozenset[str]) -> None:
         if blocked := self.risk.entries_blocked(portfolio, opened):
@@ -153,6 +166,9 @@ class PortfolioManager:
             symbol = screen.subject or ""
             view = self._view(market, symbol)
             if view is None:
+                continue
+            if view[1].verdict == "bearish" and (blocked := self._bear_blocked(market, symbol)):
+                result.reports += [*view, Report(self.strategist.name, "no_trade", symbol, None, [blocked])]
                 continue
             closes = market.bars(symbol).close  # type: ignore[union-attr]
             forecast = volatility.forecast_vol(closes, screen.details["iv"])

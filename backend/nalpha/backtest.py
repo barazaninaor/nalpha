@@ -108,7 +108,8 @@ SINGLES = ("short_put_spread", "short_call_spread", "iron_condor", "iron_butterf
 def first_method(config: dict[str, Any]) -> dict[str, Any]:
     """The method before December 2026: every structure, closer strikes, narrow wings, 37 symbols."""
     changed = copy.deepcopy(config)
-    changed["strategist"].update(only_strategies=None, buy_premium=True, wing_expected_move=0.35,
+    changed["strategist"].update(only_strategies=None, bear_call_needs=None, buy_premium=True,
+                                 wing_expected_move=0.35,
                                  iv_rank_aggressive=70,
                                  min_credit_to_width=0.20)
     changed["strategist"]["delta"]["spread_short"] = 0.30
@@ -163,7 +164,18 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
         result[name]["risk"]["max_bought_risk_pct"] = None
     for name, strategies in (("Bull put only", ["short_put_spread"]), ("Bear call only", ["short_call_spread"]),
                              ("Bull put and bear call", ["short_put_spread", "short_call_spread"]),
-                             ("Bull put and iron condor", ["short_put_spread", "iron_condor"])):
+                             ("Bull put and iron condor", ["short_put_spread", "iron_condor"]),
+                             ("Bull put, bear call and condor",
+                              ["short_put_spread", "short_call_spread", "iron_condor"])):
         result[f"{name}, wide"] = copy.deepcopy(current)
         result[f"{name}, wide"]["strategist"]["only_strategies"] = strategies
+        result[f"{name}, wide"]["strategist"]["bear_call_needs"] = None
+    # When is a bear call right? Three definitions of "falling", fixed before looking at any result.
+    for name, needs in (("market falling", "market"), ("symbol falling", "symbol"), ("both falling", "both")):
+        for title, strategies in (("Bull put, bear call when", ["short_put_spread", "short_call_spread"]),
+                                  ("Bear call only when", ["short_call_spread"])):
+            if needs == "both" and len(strategies) == 2:
+                continue  # that is the current method
+            result[f"{title} {name}"] = copy.deepcopy(current)
+            result[f"{title} {name}"]["strategist"].update(only_strategies=strategies, bear_call_needs=needs)
     return result

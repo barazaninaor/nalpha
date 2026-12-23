@@ -4,11 +4,11 @@ An automated options trading system with virtual money. It follows Option Alpha'
 
 Site: https://barazaninaor.github.io/nalpha/ (login required)
 
-> A research tool, not investment advice. **In the backtest the current method roughly breaks even and does not beat the market.** See below.
+> A research tool, not investment advice. **In the backtest the current method earns a little and is far from the goal: a steady income of 10% a year or more, with low volatility, in every market.** See below.
 
 ## How it works
 
-The system runs about every 30 minutes in New York market hours. It only sells premium: bull puts when bullish, bear calls when bearish, iron condors when neutral, and cash when IV Rank is below 50. It scans 151 symbols with actively traded options.
+The system runs about every 30 minutes in New York market hours. It only sells premium: bull puts when bullish, bear calls when bearish and both the market and the symbol are below their 200-day averages, and cash otherwise or when IV Rank is below 50. It scans 151 symbols with actively traded options.
 
 | Agent | Job |
 |---|---|
@@ -28,8 +28,8 @@ Decisions are plain rules, all in [`backend/config/strategy.yaml`](backend/confi
 
 | Experiment | Validator | Trades | Win rate | Return | Worst drawdown | Volatility | Falling months |
 |---|---|---|---|---|---|---|---|
-| Current method | Rejected | 729 | 80.8% | -1.5% | 12.3% | 7.6% | +0.03% |
-| Current method, original 37 symbols | Unproven | 308 | 85.4% | +8.2% | 4.4% | 4.0% | +0.27% |
+| Current method | Unproven | 426 | 82.2% | +3.9% | 7.0% | 4.9% | -0.14% |
+| Current method, original 37 symbols | Unproven | 205 | 84.4% | +4.0% | 5.4% | 2.9% | +0.14% |
 | First method | Rejected | 460 | 56.3% | -10.6% | 16.7% | 8.0% | -0.89% |
 | First method, no stop loss | Rejected | 436 | 63.3% | -1.2% | 14.6% | 7.9% | -0.29% |
 | First method, no limit on buying | Unproven | 745 | 53.2% | +15.0% | 12.4% | 9.4% | -0.42% |
@@ -54,17 +54,23 @@ Decisions are plain rules, all in [`backend/config/strategy.yaml`](backend/confi
 | Bear call only, wide | Rejected | 362 | 79.3% | -9.3% | 10.8% | 3.3% | +0.37% |
 | Bull put and bear call, wide | Rejected | 679 | 80.4% | -5.1% | 8.4% | 5.2% | +0.01% |
 | Bull put and iron condor, wide | Unproven | 532 | 80.5% | +11.1% | 13.1% | 7.8% | +0.01% |
+| Bull put, bear call and condor, wide | Rejected | 729 | 80.8% | -1.5% | 12.3% | 7.6% | +0.03% |
+| Bull put, bear call when market falling | Unproven | 434 | 82.0% | +3.4% | 6.0% | 4.7% | -0.12% |
+| Bear call only when market falling | Rejected | 80 | 83.8% | -1.3% | 5.1% | 1.7% | +0.10% |
+| Bull put, bear call when symbol falling | Rejected | 634 | 81.2% | -1.4% | 6.3% | 5.0% | -0.01% |
+| Bear call only when symbol falling | Rejected | 296 | 80.4% | -7.9% | 9.4% | 2.9% | +0.26% |
+| Bear call only when both falling | Rejected | 72 | 84.7% | -0.8% | 4.4% | 1.6% | +0.10% |
 | *Holding SPY* | | | | *+102%* | *18.8%* | *15.5%* | *-2.32%* |
 
 Falling months is the average monthly result when SPY fell. Idle cash earns nothing here.
 
 How to read it:
 
-- Bear calls lost money in every version, on 37 and on 151 symbols, over a period when the market mostly rose. Wide bull puts and wide iron condors made money. More symbols meant more trades, not better ones.
+- Bear calls lost money in every version, over a period when the market mostly rose. Waiting for a falling market and symbol removed most of that loss. Wide bull puts and wide iron condors made money. More symbols meant more trades, not better ones.
 - "First method" is the system before December 2026. All rows except the current and wide ones build on it.
 - Prices and implied volatility are real. Option quotes are **modelled**, so this is evidence, not proof.
 - Results are fragile. One small rule (a symbol closed today waits until tomorrow) moved the full system from -5.8% to +7.7% in an earlier version. Differences of this size between rows mean little.
-- The direction forecast showed no predictive power: over 10,469 samples its correlation with the next 20 days' return was -0.03.
+- The direction forecast showed no predictive power. Over 21,003 samples of 151 symbols since 2021, prices were higher after 20 days in 54.0% of bullish, 55.0% of neutral and 54.9% of bearish forecasts.
 - The Strategy Validator is independent and accepts a result only if it is profitable after costs, in both halves, over 100 or more trades, unlikely to be luck (t of 3), not carried by a few trades, never halted, and better than SPY for its risk.
 - Two errors in the expected-value formula were found and fixed: it ignored interest, and it mistook volatility skew for profit. Thresholds were not tuned.
 
