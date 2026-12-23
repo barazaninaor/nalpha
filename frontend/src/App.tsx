@@ -2,6 +2,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { Agents } from './pages/Agents'
 import { Backtest } from './pages/Backtest'
+import { Bots } from './pages/Bots'
 import { Dashboard } from './pages/Dashboard'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
@@ -23,6 +24,7 @@ export const App = () => (
           <Route path="portfolio" element={<Portfolio />} />
           <Route path="agents" element={<Agents />} />
           <Route path="backtest" element={<Backtest />} />
+          <Route path="bots" element={<Bots />} />
           <Route path="strategy" element={<Strategy />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

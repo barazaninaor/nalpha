@@ -92,6 +92,7 @@ footer b { color: #fff; }
 .down { color: var(--down); }
 .mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
 .badge { display: inline-block; padding: 2px 10px; border: 1px solid currentColor; border-radius: 999px; font-size: 12px; white-space: nowrap; color: var(--muted); }
+.badge.accent { color: var(--accent); }
 .badge.up { color: var(--up); }
 .badge.down { color: var(--down); }
 .chart { height: 380px; }
@@ -120,6 +121,10 @@ footer b { color: #fff; }
 label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 14px; }
 input, select { padding: 11px 14px; border: 1px solid #2a2d31; border-radius: 8px; background: var(--panel); color: #fff; font: inherit; font-size: 16px; }
 .filters { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
+
+.checks { margin: 0; padding: 0; list-style: none; }
+.checks li { padding: 5px 0; }
+.checks li > span:first-child { display: inline-block; width: 44px; font-weight: 600; }
 
 /* Tables */
 .table-wrap { overflow-x: auto; }

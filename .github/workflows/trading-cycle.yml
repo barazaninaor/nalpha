@@ -1,13 +1,14 @@
-# The daily trading run. Logs are public, so the command prints no holdings or amounts.
-name: Daily cycle
+# Trading runs, every 30 minutes in market hours. Logs are public, so the command prints no holdings or amounts.
+name: Trading cycle
 on:
   schedule:
-    - cron: '10 19 * * 1-5' # 15:10 New York in summer, 14:10 in winter: always in market hours
+    # 09:37 to 15:37 New York in both seasons. The command itself skips runs outside market hours.
+    - cron: '7,37 13-20 * * 1-5'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: daily-cycle
+  group: trading-cycle
 jobs:
   cycle:
     runs-on: ubuntu-latest

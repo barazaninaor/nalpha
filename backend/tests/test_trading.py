@@ -108,7 +108,27 @@ def test_profit_target_closes(config, make_market):
     assert action.kind == "close" and "Profit target" in action.reason
 
 
-def test_no_stop_loss_on_defined_risk(config, make_market):
+def test_stop_loss_closes_and_the_symbol_waits_a_day(config, make_market):
+    market = make_market({"SPY": wave()})
+    portfolio, position, manager = opened(config, market, "short_put_spread")
+    market._bars["SPY"].close[-1] *= 0.85
+    market._quotes = {}
+    result = manager.run(market, portfolio)
+    assert "Stop loss" in position.exit_reason and position.realized_pnl < 0
+    assert [o.kind for o in result.orders] == ["close"] and portfolio.positions == []
+    assert not manager.run(market, portfolio, closed_today=frozenset({"SPY"})).orders
+
+
+def test_small_loss_does_not_trigger_the_stop(config, make_market):
+    market = make_market({"SPY": wave()})
+    _, position, _ = opened(config, market, "short_put_spread")
+    market._bars["SPY"].close[-1] *= 0.995
+    market._quotes = {}
+    assert PositionManager(config).review(market, position, None).kind == "hold"
+
+
+def test_stop_loss_can_be_turned_off(config, make_market):
+    config["management"]["stop_loss"] = None
     market = make_market({"SPY": wave()})
     _, position, _ = opened(config, market, "short_put_spread")
     market._bars["SPY"].close[-1] *= 0.85
@@ -227,3 +247,20 @@ def test_backtest_analysis_cannot_see_today(make_market):
     market = make_market({"SPY": wave()})
     assert market.bars("SPY").days[-1] < TODAY
     assert len(market.iv_history("SPY")) == 252
+
+
+def test_bought_premium_is_capped_but_selling_is_not(config, make_market):
+    market = make_market({"SPY": wave()})
+    portfolio, held, _ = opened(config, market, "put_debit_spread", contracts=1)
+    held.symbol, held.group = "TLT", "bonds"
+    held.contracts = int(2_000 // (held.max_loss * 100)) + 1  # the whole 2% is in use
+    risk = RiskManager(config)
+    buy, sell = build(config, market, "put_debit_spread"), build(config, market, "iron_condor")
+    assert "bought premium" in risk.review(buy, portfolio, TODAY, 0.04).reasons[0]
+    assert risk.review(sell, portfolio, TODAY, 0.04).verdict == "approved"
+
+
+def test_premium_can_be_sell_only(config):
+    config["strategist"]["buy_premium"] = False
+    with pytest.raises(NoTrade, match="hold cash"):
+        StrategySelector(config["strategist"]).select(20, "bearish", 1.2, "normal")

@@ -7,7 +7,7 @@ from typing import Any
 
 import numpy as np
 
-from nalpha.agents import performance
+from nalpha.agents import performance, validator
 from nalpha.agents.portfolio_manager import PortfolioManager
 from nalpha.broker.simulator import SimulatorBroker
 from nalpha.data.market import Bars
@@ -18,6 +18,7 @@ CAVEATS = [
     "Prices and implied volatility are real. Option quotes are modelled, with an assumed skew and spread.",
     "The symbols were chosen today, which flatters the past, above all for single stocks.",
     "After a 15% drawdown the system stops opening trades, and here nobody is present to resume it.",
+    "Take profit and stop loss are checked once a day at the close. Live runs check about every 30 minutes.",
     "Cash earns no interest, and the S&P 500 comparison includes dividends.",
 ]
 
@@ -46,10 +47,12 @@ def run(config: dict[str, Any], bars: dict[str, Bars], ivs: dict[str, dict[date,
     benchmark = bars[config["benchmark"]]
     days = [d for d in benchmark.days if start <= d <= end and d in ivs[config["benchmark"]]]
     trades: list[Position] = []
+    regimes: dict[date, str] = {}
     equity, market_curve, risk_used = [], [], []
     for day in days:
         market.set_day(day)
         result = manager.run(market, portfolio)
+        regimes[day] = next(r.verdict for r in result.reports if r.agent == "market_regime")
         trades += [o.position for o in result.orders if o.kind == "open" and o.status == "filled"]
         equity.append(portfolio.equity)
         risk_used.append(portfolio.risk / portfolio.equity * 100)
@@ -58,18 +61,22 @@ def run(config: dict[str, Any], bars: dict[str, Bars], ivs: dict[str, dict[date,
     halted = 1 - values / np.maximum.accumulate(values) >= config["risk"]["max_drawdown_pct"] / 100
     spy = np.array(market_curve, dtype=float)
     half = len(days) // 2
+    metrics, holding = curve_metrics(values, days), curve_metrics(spy, days)
     step = max(1, len(days) // 400)
     keep = sorted({*range(0, len(days), step), len(days) - 1})
     return {
         "start": days[0].isoformat(), "end": days[-1].isoformat(),
-        "metrics": curve_metrics(values, days),
-        "benchmark": curve_metrics(spy, days),
+        "metrics": metrics,
+        "benchmark": holding,
         "first_half": curve_metrics(values[:half], days[:half]),
         "second_half": curve_metrics(values[half:], days[half:]),
         "halted_on": days[int(np.argmax(halted))].isoformat() if halted.any() else None,
         "average_risk_pct": round(float(np.mean(risk_used)), 1),
         "open_at_end": len(portfolio.positions),
-        "performance": performance.review(trades),
+        "performance": performance.review(trades) | {"by_regime": performance.by_regime(trades, regimes)},
+        "validation": validator.review([(p.opened_on, p.realized_pnl) for p in trades
+                                        if p.realized_pnl is not None], bool(halted.any()),
+                                       (metrics["sharpe"], holding["sharpe"])),
         "curve": [{"day": days[i].isoformat(), "nalpha": round(float(values[i] / values[0] - 1) * 100, 2),
                    "spy": round(float(spy[i] / spy[0] - 1) * 100, 2)} for i in keep],
         "caveats": CAVEATS,
@@ -91,12 +98,21 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
     etfs["universe"] = {s: i for s, i in config["universe"].items() if i["kind"] == "etf"}
     neutral = copy.deepcopy(config)
     neutral["analyst"].update(bullish_at=1000, bearish_at=-1000)
+    unlimited = copy.deepcopy(config)
+    unlimited["risk"]["max_bought_risk_pct"] = None
+    no_stops = copy.deepcopy(config)
+    no_stops["management"]["stop_loss"] = None
     result = {
         "Full system": config,
+        "Full system, no stop loss": no_stops,
+        "Full system, no limit on buying": unlimited,
+        "Sell premium only": variant(buy_premium=False),
+        "Sell premium only, from IV rank 30": variant(buy_premium=False, iv_rank_sell=30),
         "Full system, ETFs only": etfs,
         "No direction forecast": neutral,
         "Iron condor, any IV rank": variant(force_strategy="iron_condor"),
     }
     for name in SINGLES:
         result[f"Only {name.replace('_', ' ')}"] = variant(only_strategies=[name])
+        result[f"Only {name.replace('_', ' ')}"]["risk"]["max_bought_risk_pct"] = None
     return result

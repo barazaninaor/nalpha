@@ -7,6 +7,8 @@ export const label = (value: string) => {
   const text = value.replaceAll('_', ' ')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
+/** Names of agents: every word starts with a capital letter. */
+export const agentName = (value: string) => value.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
 export const tone = (value: number) => (value > 0 ? 'up' : value < 0 ? 'down' : '')
 export const shortDate = (value: string) =>
   new Date(`${value.slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: '2-digit' })

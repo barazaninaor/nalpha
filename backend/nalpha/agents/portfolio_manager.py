@@ -7,13 +7,14 @@ from typing import Any
 
 from nalpha.agents.analyst import Analyst
 from nalpha.agents.position_manager import Action, PositionManager
+from nalpha.agents.regime import MarketRegime
 from nalpha.agents.risk import RiskManager
 from nalpha.agents.screener import Screener
 from nalpha.agents.strategist import Strategist
 from nalpha.agents.technical import TechnicalAnalyst
 from nalpha.broker.simulator import Broker, Fill
 from nalpha.data.market import Market
-from nalpha.domain import MULTIPLIER, Portfolio, Position, Proposal, Quote, Report
+from nalpha.domain import CREDIT, MULTIPLIER, Portfolio, Position, Proposal, Quote, Report
 from nalpha.quant import payoff, volatility
 
 
@@ -48,14 +49,21 @@ class PortfolioManager:
         self.config, self.broker = config, broker
         self.screener, self.technical = Screener(config), TechnicalAnalyst(config)
         self.analyst, self.strategist = Analyst(config), Strategist(config)
+        self.regime = MarketRegime()
         self.risk, self.positions = RiskManager(config), PositionManager(config)
 
-    def run(self, market: Market, portfolio: Portfolio, opened_today: int = 0) -> CycleResult:
+    def run(self, market: Market, portfolio: Portfolio, opened_today: int = 0,
+            closed_today: frozenset[str] = frozenset()) -> CycleResult:
         result = CycleResult(market.today)
+        benchmark = self.config["benchmark"]
+        result.reports.append(self.regime.review(market.bars(benchmark), market.iv(benchmark),
+                                                 market.iv_history(benchmark)))
         self._manage(market, portfolio, result)
         portfolio.peak_equity = max(portfolio.peak_equity, portfolio.equity)
         if market.is_open:
-            self._enter(market, portfolio, result, opened_today)
+            # A symbol closed today waits until tomorrow, or a stop could be followed by the same trade.
+            closed = closed_today | {o.position.symbol for o in result.orders if o.position.status == "closed"}
+            self._enter(market, portfolio, result, opened_today, closed)
         else:
             result.reports.append(Report(self.name, "no_entries", None, None, ["The market is closed"]))
         return result
@@ -123,14 +131,15 @@ class PortfolioManager:
         beta = volatility.beta(bars.close, benchmark.close)
         return technical, self.analyst.review(symbol, technical.details, signals, beta)
 
-    def _enter(self, market: Market, portfolio: Portfolio, result: CycleResult, opened: int) -> None:
+    def _enter(self, market: Market, portfolio: Portfolio, result: CycleResult, opened: int,
+               closed: frozenset[str]) -> None:
         if blocked := self.risk.entries_blocked(portfolio, opened):
             result.reports.append(Report(self.risk.name, "entries_blocked", None, None, [blocked]))
             return
         universe, held = self.config["universe"], {p.symbol for p in portfolio.positions}
         candidates = []
         for symbol, info in universe.items():
-            if symbol in held:
+            if symbol in held or symbol in closed:
                 continue
             report = self.screener.review(market, symbol, info["kind"])
             result.reports.append(report)
@@ -152,7 +161,8 @@ class PortfolioManager:
             if proposal:
                 proposals.append(proposal)
 
-        proposals.sort(key=lambda p: p.expected_value / p.max_loss, reverse=True)
+        # Selling premium is the method, so it always goes first.
+        proposals.sort(key=lambda p: (p.strategy in CREDIT, p.expected_value / p.max_loss), reverse=True)
         for proposal in proposals:
             if blocked := self.risk.entries_blocked(portfolio, opened):
                 result.reports.append(Report(self.risk.name, "not_reviewed", proposal.symbol, None, [blocked]))

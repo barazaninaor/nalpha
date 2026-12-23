@@ -1,0 +1,61 @@
+import { useState } from 'react'
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useApi } from '../api'
+import { Card, Loading, Table, Title } from '../components/ui'
+import { ValidationCard, Verdict } from '../components/Verdict'
+import { money, percent, shortDate, signedMoney, tone } from '../format'
+import type { BotRun } from '../types'
+
+export const Bots = () => {
+  const { data, error, slow } = useApi<BotRun[]>('/bots')
+  const [chosen, setChosen] = useState<number | null>(null)
+  if (!data) return <Loading slow={slow} error={error} />
+  if (!data.length) return <><Title>Bots</Title><Card><p className="muted">No bot has been tested yet.</p></Card></>
+  const run = data.find((b) => b.id === chosen) ?? data[0]
+  return (
+    <>
+      <Title note={`Option Alpha's public example bots, tested on the S&P 500 from ${shortDate(run.results.start)} to ${shortDate(run.results.end)}`}>Bots</Title>
+      <Card title="Read this first" className="notice">
+        <ul>
+          <li>Index prices and one-day volatility (VIX1D) are real. Option prices are modelled, and same-day options are sensitive to that.</li>
+          <li>One contract per trade. Costs assume $0.05 slippage and $1.30 in fees per leg.</li>
+          <li>Overnight Gamma Scalper could not be tested. It needs historical open interest, which is not free.</li>
+          <li>Nalpha does not trade these bots. They are here for research.</li>
+        </ul>
+      </Card>
+      <Card title="Results">
+        <Table head={['Bot', 'Verdict', 'Plan', 'Trades', 'Win rate', 'Result', 'Per trade', 'Average risk', 'Profit factor', 'Worst drawdown']}>
+          {data.map(({ id, name, results: r }) => (
+            <tr key={id} className={id === run.id ? 'selected' : ''}>
+              <th scope="row"><button className="link" onClick={() => setChosen(id)}>{name}</button></th>
+              <td><Verdict data={r.validation} /></td>
+              <td className="wide">{r.plan}</td>
+              <td>{r.trades}</td>
+              <td>{percent(r.win_rate)}</td>
+              <td className={tone(r.pnl)}>{signedMoney(r.pnl)}</td>
+              <td className={tone(r.average_pnl)}>{signedMoney(r.average_pnl)}</td>
+              <td>{money(r.average_risk)}</td>
+              <td>{r.profit_factor ?? '–'}</td>
+              <td>{money(r.max_drawdown)}</td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+      <Card title={`${run.name}: running result, one contract`}>
+        <div className="chart">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={run.results.curve} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid stroke="#1f2124" vertical={false} />
+              <XAxis dataKey="day" tickFormatter={shortDate} minTickGap={60} stroke="#8a8f98" fontSize={12} tickLine={false} />
+              <YAxis tickFormatter={(v: number) => money(v)} stroke="#8a8f98" fontSize={12} width={76} tickLine={false} axisLine={false} />
+              <Tooltip labelFormatter={(day) => shortDate(String(day))} formatter={(value) => signedMoney(Number(value))}
+                contentStyle={{ background: '#16181c', border: '1px solid #2a2d31', borderRadius: 8 }} />
+              <Line name="Result" dataKey="pnl" stroke="#00d2ff" strokeWidth={2} dot={false} isAnimationActive={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </Card>
+      <ValidationCard data={run.results.validation} />
+    </>
+  )
+}

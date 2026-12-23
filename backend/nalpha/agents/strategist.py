@@ -40,6 +40,8 @@ class StrategySelector:
             if identity == "speculative":
                 raise NoTrade("Too wild for a neutral trade")
             return "iron_butterfly" if iv_rank >= self.config["iv_rank_aggressive"] else "iron_condor"
+        if not self.config["buy_premium"]:
+            raise NoTrade("IV rank is too low to sell premium, so hold cash")
         if direction == "bullish":
             return "call_debit_spread"
         if direction == "bearish":

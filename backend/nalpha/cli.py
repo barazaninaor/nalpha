@@ -6,8 +6,9 @@ import getpass
 import logging
 import sys
 from concurrent.futures import ProcessPoolExecutor
-from datetime import date
+from datetime import UTC, date, datetime, time
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
 
@@ -60,7 +61,16 @@ def set_login(args: argparse.Namespace) -> None:
     print("Saved. This is now the only login")
 
 
+def trading_hours(now: datetime) -> bool:
+    """New York hours, whatever the season. Holidays are caught later by the market state."""
+    local = now.astimezone(ZoneInfo("America/New_York"))
+    return local.weekday() < 5 and time(9, 35) <= local.time() < time(16)
+
+
 def cycle(args: argparse.Namespace) -> None:
+    if args.trigger == "schedule" and not trading_hours(datetime.now(UTC)):
+        print("Outside New York trading hours, nothing to do")
+        return
     from nalpha.service import CycleBusy, run_cycle
     with session() as db:
         try:

@@ -12,9 +12,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from nalpha.agents import performance
+from nalpha.agents.position_manager import PositionManager
 from nalpha.api.auth import current_user, get_db, login
 from nalpha.config import cors_origins, strategy
 from nalpha.db import AgentReport, BacktestRun, Cycle, EquitySnapshot, OrderRow, PositionRow, session, utcnow
+from nalpha.domain import CREDIT, MULTIPLIER
 from nalpha.service import (
     CycleBusy,
     load_portfolio,
@@ -54,12 +56,16 @@ api = APIRouter(dependencies=[Depends(current_user)])
 
 def position_json(row: PositionRow) -> dict[str, Any]:
     p = to_position(row)
+    manager, size = PositionManager(strategy()), MULTIPLIER * p.contracts
+    stop = manager.stop(p)
     days_left = (p.expiration - utcnow().date()).days if p.status == "open" else None
     return {
-        "id": p.id, "symbol": p.symbol, "group": p.group, "strategy": p.strategy, "direction": p.direction,
+        "id": p.id, "symbol": p.symbol, "group": p.group, "strategy": p.strategy,
+        "side": "short" if p.strategy in CREDIT else "long", "direction": p.direction,
         "status": p.status, "contracts": p.contracts, "opened_on": p.opened_on, "closed_on": p.closed_on,
         "expiration": p.expiration, "days_left": days_left, "open_cash": p.open_cash, "mark": p.mark,
         "risk": round(p.risk, 2), "max_profit": round(p.max_profit * 100 * p.contracts, 2), "pop": p.pop,
+        "take_profit": round(manager.target(p) * size, 2), "stop_loss": round(stop * size, 2) if stop else None,
         "entry_spot": p.entry_spot, "spot": p.spot, "iv_rank": p.entry_iv_rank, "score": p.score,
         "rolls": p.rolls, "exit_reason": p.exit_reason,
         "pnl": round(p.realized_pnl if p.realized_pnl is not None else p.unrealized_pnl, 2),
@@ -150,10 +156,20 @@ def scanner(db: Session = Depends(get_db)) -> dict[str, Any]:
                         for s, agents in grouped.items() if "screener" in agents]}
 
 
+def stored_runs(db: Session, bots: bool) -> list[dict[str, Any]]:
+    return [{"id": b.id, "name": b.name, "created_at": b.created_at, "results": b.results}
+            for b in db.scalars(select(BacktestRun).order_by(BacktestRun.id))
+            if (b.results.get("kind") == "bot") == bots]
+
+
 @api.get("/backtests")
 def backtests(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
-    return [{"id": b.id, "name": b.name, "created_at": b.created_at, "results": b.results}
-            for b in db.scalars(select(BacktestRun).order_by(BacktestRun.id))]
+    return stored_runs(db, bots=False)
+
+
+@api.get("/bots")
+def bots(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    return stored_runs(db, bots=True)
 
 
 @api.get("/strategy")

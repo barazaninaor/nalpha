@@ -26,6 +26,12 @@ def _by(trades: list[Position], key: Callable[[Position], str]) -> dict[str, Any
     return {name: _summary([p for p in trades if key(p) == name]) for name in sorted({key(p) for p in trades})}
 
 
+def by_regime(positions: Iterable[Position], regimes: dict[Any, str]) -> dict[str, Any]:
+    """Results by the market regime on the day each trade was opened."""
+    trades = [p for p in positions if p.status == "closed" and p.closed_on]
+    return _by(trades, lambda p: regimes.get(p.opened_on, "unknown"))
+
+
 def review(positions: Iterable[Position]) -> dict[str, Any]:
     trades = [p for p in positions if p.status == "closed" and p.closed_on]
     if not trades:

@@ -1,7 +1,7 @@
 """Position Manager: decides hold, close or roll for every open trade, by rule.
 
-There is no stop loss on purpose. Option Alpha: risk is defined at entry, and the chance of touching
-a strike is about twice the chance of finishing beyond it, so stops turn winners into losers.
+Every position has a take profit and a stop loss, checked on every run. The stop is the owner's choice.
+Option Alpha trades without one, so the backtest also reports the system without stops.
 """
 from __future__ import annotations
 
@@ -48,6 +48,11 @@ class PositionManager:
         base = position.max_loss if position.strategy == "calendar" else position.max_profit
         return base * self.config["take_profit"][position.strategy]
 
+    def stop(self, position: Position) -> float | None:
+        """Loss per share, positive, that closes the trade. None means no stop."""
+        share = self.config["stop_loss"]
+        return position.max_loss * share if share else None
+
     def review(self, market: Market, position: Position, direction: str | None) -> Action:
         quotes = self.mark(market, position)
         closing = [-leg.quantity for leg in position.legs]
@@ -60,6 +65,12 @@ class PositionManager:
         profit = position.open_cash + net_cash(quotes, closing, self.slippage)
         if profit >= self.target(position):
             return Action("close", f"Profit target reached ({profit / position.max_profit:.0%} of maximum)",
+                          quotes, closing)
+        # Judged at the mid price: a wide bid-ask spread is not a loss.
+        stop = self.stop(position)
+        loss = -(position.open_cash + position.mark)
+        if stop is not None and loss >= stop:
+            return Action("close", f"Stop loss reached ({loss / position.max_loss:.0%} of maximum loss)",
                           quotes, closing)
         if days_left <= self.config["exit_dte"]:
             return Action("close", f"Time exit with {days_left} days left", quotes, closing)

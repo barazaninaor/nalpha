@@ -33,6 +33,7 @@ export const PerformanceTables = ({ data }: { data: Performance }) =>
           </p>
         )}
       </Card>
+      {data.by_regime && <Card title="Results by market regime when opened"><Rows rows={data.by_regime} /></Card>}
       <Card title="Results by market group"><Rows rows={data.by_group} /></Card>
     </>
   )

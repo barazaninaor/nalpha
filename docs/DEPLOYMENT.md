@@ -4,7 +4,7 @@
 |---|---|---|
 | Site | GitHub Pages, on every push to `main` | Free |
 | API | Render, from `render.yaml` | Free. Sleeps when idle, so the first request can take a minute |
-| Daily run | GitHub Actions, weekdays 19:10 UTC | Free |
+| Trading runs | GitHub Actions, every 30 minutes in New York market hours | Free for public repositories. GitHub may delay or skip a run |
 | Database | Neon PostgreSQL | Free |
 
 ## One-time setup

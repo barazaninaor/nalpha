@@ -41,7 +41,7 @@ No system earns money in every market state, and this document does not promise 
 
 ## 3. What is taken from each source
 
-**Option Alpha (the trading method).** IV rank picks the strategy. About 70% probability of profit. 30–60 days for sellers, 60–90 for buyers. 1–5% risk per trade and at most 50% of capital deployed. Early profit targets. No stop loss on defined-risk trades. Adjustments only for a net credit, only on the untested side, never adding size. Beta-weighted, diversified portfolio. The 7-step entry checklist.
+**Option Alpha (the trading method).** IV rank picks the strategy. About 70% probability of profit. 30–60 days for sellers, 60–90 for buyers. 1–5% risk per trade and at most 50% of capital deployed. Early profit targets. No stop loss on defined-risk trades (**changed by the owner**: every trade also has a stop at 50% of its maximum loss). Adjustments only for a net credit, only on the untested side, never adding size. Beta-weighted, diversified portfolio. The 7-step entry checklist.
 
 **Swing course (direction only).** Stock "identity card", trend structure, support and resistance quality, breakouts confirmed by volume, 50/200 simple moving averages, gap analysis, climax candles, weekly chart priority, completed candles only. Its execution techniques (share entries, stops, short selling) are deliberately not used.
 
@@ -94,7 +94,9 @@ Portfolio Manager ............ final decision, orchestration
 │   └── Circuit Breaker ...... drawdown halt, manual halt
 ├── Position Manager ......... profit target, time exit, roll, dividend risk
 ├── Executor ................. simulator or IBKR paper
-└── Performance Reviewer ..... attribution, forecast accuracy
+├── Market Regime ............ names the environment, informs only
+├── Strategy Validator ....... judges backtests, independent of the trading agents
+└── Performance Reviewer ..... attribution, forecast accuracy, results by regime
 ```
 
 Rules between agents:
@@ -104,11 +106,13 @@ Rules between agents:
 3. Missing data means "no trade", never a guess.
 4. The Technical Analyst reports facts and the Analyst interprets them, so each can be tested alone.
 
-### Daily cycle
+### Trading cycle
+
+Runs about every 30 minutes in New York market hours. Every run may open, close or roll. At most 3 positions open per day in total, and a symbol closed today waits until tomorrow.
 
 1. Check that the market is open. If it is not, revalue only.
 2. Load bars, IV history and events. Drop today's unfinished candle.
-3. Position Manager: mark every open position; close, roll or hold.
+3. Position Manager: mark every open position; take profit, stop loss, time exit, roll or hold.
 4. Screener: filter and rank the universe.
 5. Technical Analyst, then Analyst, on the survivors.
 6. Strategist builds one candidate trade per symbol.
@@ -124,6 +128,8 @@ Rules between agents:
 | Risk per trade, debit and calendar | 1% | Option Alpha: "1% or less" for buyers |
 | Total capital at risk | 50% | Option Alpha |
 | Capital at risk per correlated group | 15% | [proposed], tighter than the swing course's 30% |
+| Capital at risk in all bought trades | 2% | **[owner]**: the method is selling premium |
+| Stop loss | 50% of maximum loss | **[owner]** |
 | Open positions per symbol | 1 | [proposed] |
 | New positions per day | 3 | [proposed] |
 | Beta-weighted delta | within ±40% of equity | [proposed] |
@@ -178,6 +184,18 @@ Before raising risk, or considering anything beyond paper trading:
 | 5 | Scheduled runs, 6 months of evidence | Starts after deployment |
 | 6 | IBKR paper routing in daily use | Adapter in version 1, switched on by the owner |
 | 7 | Short interest and squeeze signals, intraday strategies, written AI summaries | Later |
+
+### Considered from the 14-agent design
+
+| Idea | Decision |
+|---|---|
+| Independent Strategy Validator with power to reject | Added |
+| Market Regime agent and results by regime | Added |
+| Volatility term structure and skew from live chains | Next. Skew is already used per contract |
+| Portfolio gamma, rolling walk-forward tests, experiment record with code version | Next |
+| Historical option chains | Wanted, but not free |
+| TimescaleDB, MLflow, Prefect, a message bus | Not needed at this size |
+| LLM agents that research on their own | Rejected for now: decisions must stay deterministic |
 
 ## 11. Known limitations
 

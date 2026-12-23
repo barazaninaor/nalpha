@@ -6,7 +6,9 @@ Site: https://barazaninaor.github.io/nalpha/ (login required)
 
 > A research tool, not investment advice. **In the current backtest the full system loses money.** See below.
 
-## How a day works
+## How it works
+
+The system runs about every 30 minutes in New York market hours. Selling premium comes first: all bought trades together may risk at most 2% of the portfolio.
 
 | Agent | Job |
 |---|---|
@@ -15,34 +17,54 @@ Site: https://barazaninaor.github.io/nalpha/ (login required)
 | Analyst | Turns those into a bullish, bearish or neutral forecast |
 | Strategist | Picks one of seven defined-risk structures and prices it on real quotes |
 | Risk Manager | Sizes the trade or vetoes it. Nothing can overrule a veto |
-| Position Manager | Takes profit, exits on time, rolls or settles open trades |
+| Position Manager | Takes profit, stops losses, exits on time, rolls or settles open trades |
+| Market Regime | Names the environment: rising or falling, calm or nervous. Informs only |
+| Strategy Validator | Judges backtests independently and can reject them |
 | Portfolio Manager | Runs the day in order and gives the final go-ahead |
 
 Decisions are plain rules, all in [`backend/config/strategy.yaml`](backend/config/strategy.yaml). Every decision is stored with its reasons.
 
 ## Backtest, January 2023 to December 2026
 
-| Experiment | Trades | Win rate | Return | Worst drawdown |
-|---|---|---|---|---|
-| Full system | 577 | 51.8% | -5.8% | 17.6% |
-| Full system, ETFs only | 542 | 51.3% | -17.0% | 17.3% |
-| No direction forecast | 269 | 60.6% | -6.3% | 16.8% |
-| Iron condor, any IV rank | 515 | 63.7% | -14.6% | 18.5% |
-| Only short put spread | 152 | 73.7% | -0.8% | 8.6% |
-| Only short call spread | 83 | 51.8% | -15.8% | 17.0% |
-| Only iron condor | 62 | 79.0% | +1.6% | 4.6% |
-| Only iron butterfly | 54 | 66.7% | +13.7% | 7.9% |
-| Only call debit spread | 226 | 55.3% | +23.9% | 6.0% |
-| Only put debit spread | 118 | 43.2% | -7.6% | 12.9% |
-| Only calendar | 36 | 63.9% | -0.6% | 2.7% |
-| *Holding SPY* | | | *+102%* | |
+| Experiment | Validator | Trades | Win rate | Return | Worst drawdown |
+|---|---|---|---|---|---|
+| Full system | Rejected | 460 | 56.3% | -10.6% | 16.7% |
+| Full system, no stop loss | Rejected | 436 | 63.3% | -1.2% | 14.6% |
+| Full system, no limit on buying | Unproven | 745 | 53.2% | +15.0% | 12.4% |
+| Sell premium only | Rejected | 278 | 67.3% | -8.6% | 12.4% |
+| Sell premium only, from IV rank 30 | Rejected | 280 | 61.1% | -14.5% | 16.5% |
+| Full system, ETFs only | Rejected | 437 | 57.7% | -3.3% | 11.6% |
+| No direction forecast | Rejected | 261 | 61.3% | -10.7% | 18.1% |
+| Iron condor, any IV rank | Rejected | 372 | 63.4% | -14.3% | 19.1% |
+| Only short put spread | Rejected | 156 | 74.4% | -1.1% | 8.5% |
+| Only short call spread | Rejected | 90 | 54.4% | -14.8% | 16.2% |
+| Only iron condor | Rejected | 62 | 75.8% | +0.0% | 4.6% |
+| Only iron butterfly | Unproven | 54 | 64.8% | +7.4% | 8.2% |
+| Only call debit spread | Unproven | 254 | 48.4% | +15.4% | 4.9% |
+| Only put debit spread | Rejected | 129 | 37.2% | -9.0% | 13.5% |
+| Only calendar | Rejected | 36 | 63.9% | -0.6% | 2.7% |
+| *Holding SPY* | | | | *+102%* | |
 
 How to read it:
 
 - Prices and implied volatility are real. Option quotes are **modelled**, so this is evidence, not proof.
+- Results are fragile. One small rule (a symbol closed today waits until tomorrow) moved the full system from -5.8% to +7.7% in an earlier version. Differences of this size between rows mean little.
 - The direction forecast showed no predictive power: over 10,469 samples its correlation with the next 20 days' return was -0.03.
-- The rows that made money are bullish or neutral trades in a strong bull market, some with few trades. Picking them now would be hindsight.
-- Two errors in the expected-value formula were found and fixed between runs: it ignored interest, and it mistook volatility skew for profit. Thresholds were not tuned.
+- The Strategy Validator is independent and accepts a result only if it is profitable after costs, in both halves, over 100 or more trades, unlikely to be luck (t of 3), not carried by a few trades, never halted, and better than SPY for its risk.
+- Two errors in the expected-value formula were found and fixed: it ignored interest, and it mistook volatility skew for profit. Thresholds were not tuned.
+
+## Option Alpha's example bots, April 2023 to December 2026
+
+One contract per trade on 15-minute S&P 500 and VIX1D prices, with modelled option quotes. Rules: [optionalpha.com/examples](https://optionalpha.com/examples). Nalpha does not trade them.
+
+| Bot | Validator | Trades | Win rate | Result | Worst drawdown |
+|---|---|---|---|---|---|
+| WiFly 1DTE $60 Wide | Rejected | 592 | 63.9% | -$19,516 | $32,647 |
+| Opening Range Breakout | Unproven | 574 | 90.8% | +$1,169 | $8,038 |
+| 1:45pm Sandwich | Supported | 789 | 47.3% | +$20,865 | $3,357 |
+| Flat Flyer | Rejected | 713 | 21.5% | -$10,935 | $12,588 |
+
+Overnight Gamma Scalper needs historical open interest and was not tested.
 
 ## Run it locally
 

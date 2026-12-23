@@ -27,6 +27,10 @@ export const Strategy = () => {
           {MATRIX.map(([rank, ...cells]) => <tr key={rank}><th scope="row">{rank}</th>{cells.map((c, i) => <td key={i}>{c}</td>)}</tr>)}
         </Table>
       </Card>
+      <Card title="What the system leans on">
+        <p>Selling premium comes first. Bought trades are allowed when premium is cheap, but together they may risk only a small part of the portfolio (see max bought risk under Risk).</p>
+        <p>Every trade has a profit target and a stop loss. The system checks them on each run, about every 30 minutes in market hours. They are not orders waiting at a broker.</p>
+      </Card>
       <Card title={`Universe (${Object.keys(data.universe).length} symbols)`}>
         <p className="mono">{Object.keys(data.universe).join('  ')}</p>
       </Card>

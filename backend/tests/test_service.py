@@ -118,7 +118,7 @@ def log_in(client):
 
 
 def test_every_route_needs_login(client):
-    for url in ("/dashboard", "/positions", "/orders", "/cycles", "/cycles/1", "/scanner", "/backtests",
+    for url in ("/dashboard", "/positions", "/orders", "/cycles", "/cycles/1", "/scanner", "/backtests", "/bots",
                 "/strategy"):
         assert client.get(url).status_code == 401
         assert client.get(url, headers={"Authorization": "Bearer nonsense"}).status_code == 401
@@ -133,7 +133,7 @@ def test_login_is_throttled(client):
 
 def test_pages_work_empty_and_after_a_cycle(client, db, config, market):
     headers = log_in(client)
-    pages = ("/dashboard", "/positions", "/orders", "/cycles", "/scanner", "/backtests", "/strategy")
+    pages = ("/dashboard", "/positions", "/orders", "/cycles", "/scanner", "/backtests", "/bots", "/strategy")
     assert all(client.get(p, headers=headers).status_code == 200 for p in pages)
     cycle = service.run_cycle(db, "manual", market, SimulatorBroker(config))
     assert all(client.get(p, headers=headers).status_code == 200 for p in pages)
@@ -177,3 +177,14 @@ def test_password_prompt_shows_stars_and_handles_backspace(monkeypatch, capsys):
     monkeypatch.setattr(sys, "stdin", SimpleNamespace(isatty=lambda: True))
     assert cli.read_password("Password: ") == "acd"
     assert "acd" not in capsys.readouterr().out
+
+
+def test_schedule_follows_new_york_hours_in_both_seasons():
+    from datetime import UTC, datetime
+
+    from nalpha.cli import trading_hours
+    assert trading_hours(datetime(2026, 7, 1, 13, 37, tzinfo=UTC))       # 09:37 in summer
+    assert not trading_hours(datetime(2026, 12, 23, 13, 37, tzinfo=UTC))  # 08:37 in winter
+    assert trading_hours(datetime(2026, 12, 23, 20, 37, tzinfo=UTC))     # 15:37 in winter
+    assert not trading_hours(datetime(2026, 7, 1, 20, 7, tzinfo=UTC))    # 16:07 in summer
+    assert not trading_hours(datetime(2026, 12, 26, 16, 0, tzinfo=UTC))  # Saturday

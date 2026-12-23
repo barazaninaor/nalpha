@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApi } from '../api'
 import { EquityChart } from '../components/EquityChart'
 import { PerformanceTables } from '../components/PerformanceTables'
+import { ValidationCard, Verdict } from '../components/Verdict'
 import { Card, Loading, Table, Title } from '../components/ui'
 import { percent, shortDate, signedPercent, tone } from '../format'
 import type { BacktestRun } from '../types'
@@ -20,13 +21,14 @@ export const Backtest = () => {
         <ul>{results.caveats.map((c) => <li key={c}>{c}</li>)}</ul>
       </Card>
       <Card title="Experiments">
-        <Table head={['Experiment', 'Trades', 'Win rate', 'Return', 'Per year', 'Worst drawdown', 'Sharpe', 'Profit factor', 'First half', 'Second half']}>
+        <Table head={['Experiment', 'Verdict', 'Trades', 'Win rate', 'Return', 'Per year', 'Worst drawdown', 'Sharpe', 'Profit factor', 'First half', 'Second half']}>
           {data.map((r) => {
             const m = r.results.metrics
             const all = r.results.performance.overall
             return (
               <tr key={r.id} className={r.id === run.id ? 'selected' : ''}>
                 <th scope="row"><button className="link" onClick={() => setChosen(r.id)}>{r.name}</button></th>
+                <td><Verdict data={r.results.validation} /></td>
                 <td>{all?.trades ?? 0}</td>
                 <td>{all ? percent(all.win_rate) : '–'}</td>
                 <td className={tone(m.total_return_pct)}>{signedPercent(m.total_return_pct)}</td>
@@ -40,7 +42,7 @@ export const Backtest = () => {
             )
           })}
           <tr>
-            <th scope="row">Holding SPY</th><td>–</td><td>–</td>
+            <th scope="row">Holding SPY</th><td>–</td><td>–</td><td>–</td>
             <td className={tone(results.benchmark.total_return_pct)}>{signedPercent(results.benchmark.total_return_pct)}</td>
             <td>{signedPercent(results.benchmark.cagr_pct)}</td><td>{percent(results.benchmark.max_drawdown_pct)}</td>
             <td>{results.benchmark.sharpe}</td><td>–</td><td>–</td><td>–</td>
@@ -51,6 +53,7 @@ export const Backtest = () => {
         {results.halted_on && <p className="muted">Stopped opening trades on {shortDate(results.halted_on)}, when the 15% drawdown limit was reached.</p>}
         <EquityChart data={results.curve} />
       </Card>
+      <ValidationCard data={results.validation} />
       <PerformanceTables data={results.performance} />
     </>
   )

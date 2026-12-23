@@ -1,9 +1,9 @@
 export type Leg = { right: 'C' | 'P'; strike: number; expiration: string; quantity: number }
 
 export type Position = {
-  id: number; symbol: string; group: string; strategy: string; direction: string; status: string
+  id: number; symbol: string; group: string; strategy: string; side: 'long' | 'short'; direction: string; status: string
   contracts: number; opened_on: string; closed_on: string | null; expiration: string; days_left: number | null
-  open_cash: number; mark: number; risk: number; max_profit: number; pop: number; entry_spot: number; spot: number
+  open_cash: number; mark: number; risk: number; max_profit: number; take_profit: number; stop_loss: number | null; pop: number; entry_spot: number; spot: number
   iv_rank: number; score: number; rolls: number; exit_reason: string | null; pnl: number; legs: Leg[]
 }
 
@@ -12,7 +12,19 @@ export type Summary = {
   average_loss: number; profit_factor: number | null; average_days: number
 }
 
+export type Validation = { verdict: 'supported' | 'unproven' | 'rejected'; checks: { name: string; passed: boolean; note: string }[] }
+
+export type BotRun = {
+  id: number; name: string
+  results: {
+    start: string; end: string; plan: string; trades: number; sessions: number; win_rate: number; pnl: number; average_pnl: number
+    average_credit: number; average_risk: number; return_on_risk_pct: number; profit_factor: number | null; max_drawdown: number
+    validation: Validation; curve: { day: string; pnl: number }[]
+  }
+}
+
 export type Performance = {
+  by_regime?: Record<string, Summary>
   overall: Summary | null
   by_strategy: Record<string, Summary>
   by_group: Record<string, Summary>
@@ -49,7 +61,7 @@ export type BacktestRun = {
   id: number; name: string; created_at: string
   results: {
     start: string; end: string; metrics: CurveMetrics; benchmark: CurveMetrics; first_half: CurveMetrics
-    second_half: CurveMetrics; average_risk_pct: number; open_at_end: number; halted_on: string | null; performance: Performance
+    second_half: CurveMetrics; average_risk_pct: number; open_at_end: number; halted_on: string | null; performance: Performance; validation: Validation
     curve: CurvePoint[]; caveats: string[]
   }
 }

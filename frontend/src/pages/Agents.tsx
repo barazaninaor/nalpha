@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApi } from '../api'
 import { Badge, Card, Loading, Table, Title } from '../components/ui'
-import { dateTime, label } from '../format'
+import { agentName, dateTime, label } from '../format'
 import type { Cycle, Report } from '../types'
 
 export const Agents = () => {
@@ -26,7 +26,7 @@ export const Agents = () => {
         <label>Agent
           <select value={agent} onChange={(e) => setAgent(e.target.value)}>
             <option value="all">All agents</option>
-            {names.map((n) => <option key={n} value={n}>{label(n)}</option>)}
+            {names.map((n) => <option key={n} value={n}>{agentName(n)}</option>)}
           </select>
         </label>
       </div>
@@ -36,7 +36,7 @@ export const Agents = () => {
           <Table head={['Agent', 'Symbol', 'Verdict', 'Score', 'Reasons']}>
             {shown.map((r) => (
               <tr key={r.id}>
-                <td>{label(r.agent)}</td>
+                <td>{agentName(r.agent)}</td>
                 <th scope="row">{r.symbol ?? '–'}</th>
                 <td><Badge>{label(r.verdict)}</Badge></td>
                 <td>{r.score ?? '–'}</td>

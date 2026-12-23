@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { useApi } from '../api'
 import { Badge, Card, Loading, Table, Title } from '../components/ui'
-import { dateTime, label } from '../format'
+import { agentName, dateTime, label } from '../format'
 import type { Cycle, ScannerRow } from '../types'
 
 const ORDER = ['screener', 'technical_analyst', 'analyst', 'strategist', 'risk_manager']
@@ -51,7 +51,7 @@ export const Scanner = () => {
                   <tr className="detail"><td colSpan={8}>
                     {ORDER.filter((a) => row.agents[a]).map((a) => (
                       <div key={a}>
-                        <h3>{label(a)} <Badge>{label(row.agents[a].verdict)}</Badge></h3>
+                        <h3>{agentName(a)} <Badge>{label(row.agents[a].verdict)}</Badge></h3>
                         <ul>{row.agents[a].reasons.map((r) => <li key={r}>{r}</li>)}</ul>
                       </div>
                     ))}

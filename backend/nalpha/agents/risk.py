@@ -32,13 +32,18 @@ class ExposureGuard:
     def __init__(self, config: dict[str, Any]) -> None:
         self.config = config
 
-    def room(self, portfolio: Portfolio, group: str) -> dict[str, float]:
+    def room(self, portfolio: Portfolio, group: str, strategy: str) -> dict[str, float]:
         """Dollars of additional risk each limit still allows."""
         in_group = sum(p.risk for p in portfolio.positions if p.group == group)
-        return {
+        room = {
             "Total capital at risk": self.config["max_total_risk_pct"] / 100 * portfolio.equity - portfolio.risk,
             "Group capital at risk": self.config["max_group_risk_pct"] / 100 * portfolio.equity - in_group,
         }
+        limit = self.config.get("max_bought_risk_pct")
+        if strategy not in CREDIT and limit is not None:
+            bought = sum(p.risk for p in portfolio.positions if p.strategy not in CREDIT)
+            room["Risk in bought premium"] = limit / 100 * portfolio.equity - bought
+        return room
 
 
 class StressTester:
@@ -100,7 +105,8 @@ class RiskManager:
             return veto("There is already a position in this symbol")
         equity = portfolio.equity
         pct = self.sizer.budget_pct(proposal.strategy, proposal.iv_rank)
-        limits = {"Risk budget for one trade": equity * pct / 100, **self.exposure.room(portfolio, proposal.group)}
+        limits = {"Risk budget for one trade": equity * pct / 100,
+                  **self.exposure.room(portfolio, proposal.group, proposal.strategy)}
         tightest = min(limits, key=lambda k: limits[k])
         contracts = int(max(limits[tightest], 0) // proposal.risk_per_contract)
         if contracts < 1:

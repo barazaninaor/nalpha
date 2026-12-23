@@ -178,7 +178,8 @@ def run_cycle(db: Session, trigger: str, market: Market | None = None, broker: B
             market = YahooMarket(list(config["universe"]), iv_histories(db, utcnow().date()), config["benchmark"],
                                  config["pricing"]["risk_free_rate"])
         opened = db.query(PositionRow).filter(PositionRow.opened_on == market.today).count()
-        result = PortfolioManager(config, broker).run(market, portfolio, opened)
+        closed = frozenset(db.scalars(select(PositionRow.symbol).where(PositionRow.closed_on == market.today)))
+        result = PortfolioManager(config, broker).run(market, portfolio, opened, closed)
         save(db, cycle, portfolio, result, market)
     except Exception as error:
         db.rollback()
