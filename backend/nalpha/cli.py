@@ -90,6 +90,13 @@ def backfill_iv(_: argparse.Namespace) -> None:
         db.commit()
 
 
+def option_volume(args: argparse.Namespace) -> None:
+    """Shows how actively options trade, to review the universe a few times a year."""
+    from nalpha.data.liquidity import measure_all
+    for m in measure_all(args.symbols or list(strategy()["universe"]), date.today()):
+        print(f"{m['symbol']:6} {m['option_volume']:>12,} contracts  spread {m['spread_pct']}%  ${m['price']}")
+
+
 def _experiment(job: tuple[str, dict[str, Any], Any, Any, Any, date, date]) -> tuple[str, dict[str, Any]]:
     from nalpha.backtest import run
     name, config, bars, ivs, earnings, start, end = job
@@ -137,6 +144,9 @@ def main() -> None:
     one.set_defaults(run=cycle)
     fill = commands.add_parser("backfill-iv", help="load 5 years of IV from TWS (read-only)")
     fill.set_defaults(run=backfill_iv)
+    volume = commands.add_parser("option-volume", help="measure option volume, for all or the named symbols")
+    volume.add_argument("symbols", nargs="*")
+    volume.set_defaults(run=option_volume)
     test = commands.add_parser("backtest", help="run every experiment and store the results")
     test.add_argument("--start", type=date.fromisoformat, default=date(2023, 1, 3))
     test.add_argument("--end", type=date.fromisoformat, default=date.today())

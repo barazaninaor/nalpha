@@ -1,10 +1,10 @@
 """Shared fixtures. No test uses the network, TWS or the real database."""
-import copy
 from datetime import date, timedelta
 
 import numpy as np
 import pytest
 
+from nalpha.backtest import first_method
 from nalpha.config import strategy
 from nalpha.data.market import Bars
 from nalpha.data.synthetic import SyntheticMarket
@@ -31,7 +31,8 @@ def wave(n=520, drift=0.0, size=0.02, start=100.0):
 
 @pytest.fixture
 def config():
-    return copy.deepcopy(strategy())
+    """The first method, which uses every structure, so every path is tested."""
+    return first_method(strategy())
 
 
 @pytest.fixture

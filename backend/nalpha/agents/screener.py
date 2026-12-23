@@ -39,6 +39,7 @@ class Screener:
     def __init__(self, config: dict[str, Any]) -> None:
         self.config = config["screener"]
         self.sell_at = config["strategist"]["iv_rank_sell"]
+        self.buys = config["strategist"].get("buy_premium", True)
         credit = config["strategist"]["dte"]["credit"]
         self.holding_days = credit["target"] - config["management"]["exit_dte"]
         self.liquidity = LiquidityFilter(self.config)
@@ -74,6 +75,8 @@ class Screener:
             if problem := self.event_filter.problem(earnings, planned_exit):
                 return reject(problem, **details)
 
+        if rank < self.sell_at and not self.buys:
+            return reject(f"IV Rank {rank:.0f} is below {self.sell_at}, too low to sell premium", **details)
         if rank >= self.sell_at:
             score = rank + 50 * min(max(ratio - 1, -1), 1)
             reason = f"IV Rank {rank:.0f}: options are expensive for this symbol, look to sell"

@@ -11,6 +11,7 @@ from nalpha.api import auth
 from nalpha.api.main import app
 from nalpha.broker.ibkr import AccountRefused, IbkrPaperBroker, check_account
 from nalpha.broker.simulator import SimulatorBroker
+from nalpha.config import strategy
 from nalpha.db import (
     AgentReport,
     Base,
@@ -173,7 +174,7 @@ def test_pages_work_empty_and_after_a_cycle(client, db, config, market):
     assert all(client.get(p, headers=headers).status_code == 200 for p in pages)
     assert client.get(f"/cycles/{cycle.id}", headers=headers).json()["reports"]
     assert client.get("/dashboard", headers=headers).json()["open_positions"] == cycle.summary["opened"]
-    assert len(client.get("/scanner", headers=headers).json()["symbols"]) == len(config["universe"])
+    assert len(client.get("/scanner", headers=headers).json()["symbols"]) == len(strategy()["universe"])
 
 
 def test_halt_stops_entries(client, db, config, market):

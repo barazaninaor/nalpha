@@ -1,21 +1,21 @@
 # Nalpha
 
-An automated options trading system with virtual money. It follows Option Alpha's method (sell options when implied volatility is high, buy when it is low, always with a defined maximum loss) and uses swing-trading chart analysis to forecast direction.
+An automated options trading system with virtual money. It follows Option Alpha's method of selling options when implied volatility is high, always with a defined maximum loss, and uses swing-trading chart analysis to forecast direction.
 
 Site: https://barazaninaor.github.io/nalpha/ (login required)
 
-> A research tool, not investment advice. **In the current backtest the full system loses money.** See below.
+> A research tool, not investment advice. **In the backtest the current method roughly breaks even and does not beat the market.** See below.
 
 ## How it works
 
-The system runs about every 30 minutes in New York market hours. Selling premium comes first: all bought trades together may risk at most 2% of the portfolio.
+The system runs about every 30 minutes in New York market hours. It only sells premium: bull puts when bullish, bear calls when bearish, iron condors when neutral, and cash when IV Rank is below 50. It scans 151 symbols with actively traded options.
 
 | Agent | Job |
 |---|---|
 | Screener | Finds liquid symbols, measures IV Rank, avoids earnings |
 | Technical Analyst | Measures trend, levels, breakouts, gaps and volume, and reports 26 ChartSchool rules |
 | Analyst | Turns those into a bullish, bearish or neutral forecast |
-| Strategist | Picks one of seven defined-risk structures and prices it on real quotes |
+| Strategist | Picks a defined-risk structure and prices it on real quotes |
 | Risk Manager | Sizes the trade or vetoes it. Nothing can overrule a veto |
 | Position Manager | Takes profit, stops losses, exits on time, rolls or settles open trades |
 | Market Regime | Names the environment: rising or falling, calm or nervous. Informs only |
@@ -28,12 +28,14 @@ Decisions are plain rules, all in [`backend/config/strategy.yaml`](backend/confi
 
 | Experiment | Validator | Trades | Win rate | Return | Worst drawdown | Volatility | Falling months |
 |---|---|---|---|---|---|---|---|
-| Full system | Rejected | 460 | 56.3% | -10.6% | 16.7% | 8.0% | -0.89% |
-| Full system, no stop loss | Rejected | 436 | 63.3% | -1.2% | 14.6% | 7.9% | -0.29% |
-| Full system, no limit on buying | Unproven | 745 | 53.2% | +15.0% | 12.4% | 9.4% | -0.42% |
+| Current method | Rejected | 729 | 80.8% | -1.5% | 12.3% | 7.6% | +0.03% |
+| Current method, original 37 symbols | Unproven | 308 | 85.4% | +8.2% | 4.4% | 4.0% | +0.27% |
+| First method | Rejected | 460 | 56.3% | -10.6% | 16.7% | 8.0% | -0.89% |
+| First method, no stop loss | Rejected | 436 | 63.3% | -1.2% | 14.6% | 7.9% | -0.29% |
+| First method, no limit on buying | Unproven | 745 | 53.2% | +15.0% | 12.4% | 9.4% | -0.42% |
 | Sell premium only | Rejected | 278 | 67.3% | -8.6% | 12.4% | 6.6% | -0.35% |
-| Sell premium only, from IV Rank 30 | Rejected | 280 | 61.1% | -14.5% | 16.5% | 7.2% | -0.64% |
-| Full system, ETFs only | Rejected | 437 | 57.7% | -3.3% | 11.6% | 7.6% | -0.41% |
+| Sell premium only, from IV Rank 30 | Rejected | 282 | 61.0% | -14.5% | 16.5% | 7.3% | -0.70% |
+| First method, ETFs only | Rejected | 437 | 57.7% | -3.3% | 11.6% | 7.6% | -0.41% |
 | No direction forecast | Rejected | 261 | 61.3% | -10.7% | 18.1% | 8.8% | -0.36% |
 | Iron condor, any IV Rank | Rejected | 372 | 63.4% | -14.3% | 19.1% | 8.1% | -0.35% |
 | Only short put spread | Rejected | 156 | 74.4% | -1.1% | 8.5% | 5.2% | -0.19% |
@@ -48,14 +50,18 @@ Decisions are plain rules, all in [`backend/config/strategy.yaml`](backend/confi
 | Bull put and bull call, on dips | Unproven | 141 | 54.6% | +4.6% | 6.5% | 4.2% | -0.77% |
 | Bull put, bull call and bear call | Rejected | 477 | 56.0% | -2.4% | 11.9% | 7.4% | -1.15% |
 | Bull put, bull call and bear call, charts agree | Rejected | 298 | 54.7% | -5.8% | 11.6% | 6.2% | -1.37% |
-| Wide bull put, 16 delta | Unproven | 175 | 85.1% | +4.5% | 5.3% | 3.4% | +0.06% |
-| Wide bull put and bull call | Unproven | 397 | 62.2% | +14.5% | 8.9% | 6.1% | -0.97% |
+| Bull put only, wide | Unproven | 374 | 82.1% | +6.7% | 9.0% | 5.5% | -0.15% |
+| Bear call only, wide | Rejected | 362 | 79.3% | -9.3% | 10.8% | 3.3% | +0.37% |
+| Bull put and bear call, wide | Rejected | 679 | 80.4% | -5.1% | 8.4% | 5.2% | +0.01% |
+| Bull put and iron condor, wide | Unproven | 532 | 80.5% | +11.1% | 13.1% | 7.8% | +0.01% |
 | *Holding SPY* | | | | *+102%* | *18.8%* | *15.5%* | *-2.32%* |
 
 Falling months is the average monthly result when SPY fell. Idle cash earns nothing here.
 
 How to read it:
 
+- Bear calls lost money in every version, on 37 and on 151 symbols, over a period when the market mostly rose. Wide bull puts and wide iron condors made money. More symbols meant more trades, not better ones.
+- "First method" is the system before December 2026. All rows except the current and wide ones build on it.
 - Prices and implied volatility are real. Option quotes are **modelled**, so this is evidence, not proof.
 - Results are fragile. One small rule (a symbol closed today waits until tomorrow) moved the full system from -5.8% to +7.7% in an earlier version. Differences of this size between rows mean little.
 - The direction forecast showed no predictive power: over 10,469 samples its correlation with the next 20 days' return was -0.03.

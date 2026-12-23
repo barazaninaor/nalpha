@@ -5,9 +5,8 @@ import { label } from '../format'
 type Config = Record<string, Record<string, unknown>>
 
 const MATRIX = [
-  ['70 to 100', 'Short put spread', 'Iron butterfly', 'Short call spread'],
-  ['50 to 70', 'Short put spread', 'Iron condor', 'Short call spread'],
-  ['Below 50', 'Call debit spread', 'Calendar, below 30 only', 'Put debit spread'],
+  ['50 to 100', 'Bull put spread', 'Iron condor', 'Bear call spread'],
+  ['Below 50', 'Hold cash', 'Hold cash', 'Hold cash'],
 ]
 
 const show = (value: unknown): string =>
@@ -28,7 +27,8 @@ export const Strategy = () => {
         </Table>
       </Card>
       <Card title="What the system leans on">
-        <p>Selling premium comes first. Bought trades are allowed when premium is cheap, but together they may risk only a small part of the portfolio (see max bought risk under Risk).</p>
+        <p>Only selling premium, on both sides. A bull put earns if the price rises, stands still or falls a little. A bear call earns if it falls, stands still or rises a little. An iron condor is both at once.</p>
+        <p>The short strike sits near 16 delta, about one expected move away, and the protection is far below or above it, so costs take a smaller share of the premium.</p>
         <p>Every trade has a profit target and a stop loss. The system checks them on each run, about every 30 minutes in market hours. They are not orders waiting at a broker.</p>
       </Card>
       <Card title={`Universe (${Object.keys(data.universe).length} symbols)`}>

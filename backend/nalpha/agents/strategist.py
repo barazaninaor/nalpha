@@ -24,9 +24,9 @@ class StrategySelector:
         if forced := self.config.get("force_strategy"):  # backtest experiments only
             return forced
         strategy = self.by_matrix(iv_rank, direction, iv_hv_ratio, identity)
-        allowed = self.config.get("only_strategies")  # backtest experiments only
+        allowed = self.config.get("only_strategies")
         if allowed and strategy not in allowed:
-            raise NoTrade(f"{strategy} is not part of this experiment")
+            raise NoTrade(f"The method does not use {strategy.replace('_', ' ')} now")
         return strategy
 
     def by_matrix(self, iv_rank: float, direction: str, iv_hv_ratio: float, identity: str) -> str:

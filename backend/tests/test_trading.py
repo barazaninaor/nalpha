@@ -9,6 +9,7 @@ from nalpha.agents.risk import RiskManager
 from nalpha.agents.strategist import ContractBuilder, NoTrade, StrategySelector
 from nalpha.broker.fills import net_cash
 from nalpha.broker.simulator import Fill, SimulatorBroker
+from nalpha.config import strategy
 from nalpha.domain import CREDIT, Portfolio, Quote
 from tests.conftest import wave
 
@@ -264,3 +265,29 @@ def test_premium_can_be_sell_only(config):
     config["strategist"]["buy_premium"] = False
     with pytest.raises(NoTrade, match="hold cash"):
         StrategySelector(config["strategist"]).select(20, "bearish", 1.2, "normal")
+
+
+@pytest.mark.parametrize("direction,expected", [
+    ("bullish", "short_put_spread"), ("bearish", "short_call_spread"), ("neutral", "iron_condor")])
+def test_current_method_sells_on_both_sides(make_market, direction, expected):
+    current = strategy()
+    selector = StrategySelector(current["strategist"])
+    assert selector.select(85, direction, 1.2, "normal") == expected
+    with pytest.raises(NoTrade):
+        selector.select(20, direction, 1.2, "normal")
+    proposal = build(current, make_market({"SPY": wave()}), expected)
+    assert proposal.net > 0 and proposal.pop > 0.7 and proposal.max_loss > 0
+
+
+def test_universe_is_wide_and_every_symbol_has_a_group():
+    universe = strategy()["universe"]
+    assert len(universe) >= 100 and all(i["group"] and i["kind"] in ("etf", "stock") for i in universe.values())
+
+
+def test_screener_skips_cheap_options_when_the_method_only_sells(config, make_market):
+    from nalpha.agents.screener import Screener
+    market = make_market({"SPY": wave()}, iv_now=0.01)
+    assert Screener(config).review(market, "SPY", "etf").verdict == "candidate"
+    config["strategist"]["buy_premium"] = False
+    report = Screener(config).review(market, "SPY", "etf")
+    assert report.verdict == "rejected" and "too low to sell" in report.reasons[0] and "iv_rank" in report.details

@@ -105,8 +105,22 @@ SINGLES = ("short_put_spread", "short_call_spread", "iron_condor", "iron_butterf
            "put_debit_spread", "calendar")
 
 
+def first_method(config: dict[str, Any]) -> dict[str, Any]:
+    """The method before December 2026: every structure, closer strikes, narrow wings, 37 symbols."""
+    changed = copy.deepcopy(config)
+    changed["strategist"].update(only_strategies=None, buy_premium=True, wing_expected_move=0.35,
+                                 iv_rank_aggressive=70,
+                                 min_credit_to_width=0.20)
+    changed["strategist"]["delta"]["spread_short"] = 0.30
+    changed["screener"]["max_candidates"] = 15
+    changed["universe"] = dict(list(config["universe"].items())[:37])
+    return changed
+
+
 def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    """Named variants. Each answers one question about the method; none was tuned on results."""
+    """Named variants, one question each. All but the current and wide ones start from the first method."""
+    current, config = config, first_method(config)
+
     def variant(**strategist: Any) -> dict[str, Any]:
         changed = copy.deepcopy(config)
         changed["strategist"].update(strategist)
@@ -120,13 +134,17 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
     unlimited["risk"]["max_bought_risk_pct"] = None
     no_stops = copy.deepcopy(config)
     no_stops["management"]["stop_loss"] = None
+    original = copy.deepcopy(current)
+    original["universe"] = dict(list(current["universe"].items())[:37])
     result = {
-        "Full system": config,
-        "Full system, no stop loss": no_stops,
-        "Full system, no limit on buying": unlimited,
+        "Current method": current,
+        "Current method, original 37 symbols": original,
+        "First method": config,
+        "First method, no stop loss": no_stops,
+        "First method, no limit on buying": unlimited,
         "Sell premium only": variant(buy_premium=False),
         "Sell premium only, from IV Rank 30": variant(buy_premium=False, iv_rank_sell=30),
-        "Full system, ETFs only": etfs,
+        "First method, ETFs only": etfs,
         "No direction forecast": neutral,
         "Iron condor, any IV Rank": variant(force_strategy="iron_condor"),
     }
@@ -143,9 +161,9 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
         result[name] = variant(only_strategies=strategies)
         result[name]["analyst"]["chart_timing"] = timing
         result[name]["risk"]["max_bought_risk_pct"] = None
-    # Thirty years of SPY favoured selling further away with wider wings, where costs take a smaller share.
-    for name, strategies in (("Wide bull put, 16 delta", bull[:1]), ("Wide bull put and bull call", bull)):
-        result[name] = variant(only_strategies=strategies, wing_expected_move=1.0, min_credit_to_width=0.03)
-        result[name]["strategist"]["delta"]["spread_short"] = 0.16
-        result[name]["risk"]["max_bought_risk_pct"] = None
+    for name, strategies in (("Bull put only", ["short_put_spread"]), ("Bear call only", ["short_call_spread"]),
+                             ("Bull put and bear call", ["short_put_spread", "short_call_spread"]),
+                             ("Bull put and iron condor", ["short_put_spread", "iron_condor"])):
+        result[f"{name}, wide"] = copy.deepcopy(current)
+        result[f"{name}, wide"]["strategist"]["only_strategies"] = strategies
     return result

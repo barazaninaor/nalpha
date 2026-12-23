@@ -41,6 +41,121 @@ universe:
   EFA: {group: international, kind: etf}
   FXI: {group: international, kind: etf}
   EWZ: {group: international, kind: etf}
+  # Added December 2026: at least 10,000 option contracts traded a day (python -m nalpha.cli option-volume)
+  MU: {group: technology, kind: stock}
+  MSTR: {group: technology, kind: stock}
+  INTC: {group: technology, kind: stock}
+  AVGO: {group: technology, kind: stock}
+  HOOD: {group: technology, kind: stock}
+  SMCI: {group: technology, kind: stock}
+  COIN: {group: technology, kind: stock}
+  TSM: {group: technology, kind: stock}
+  UBER: {group: technology, kind: stock}
+  ORCL: {group: technology, kind: stock}
+  NOW: {group: technology, kind: stock}
+  MRVL: {group: technology, kind: stock}
+  CRM: {group: technology, kind: stock}
+  LRCX: {group: technology, kind: stock}
+  ARM: {group: technology, kind: stock}
+  AMAT: {group: technology, kind: stock}
+  DELL: {group: technology, kind: stock}
+  CRWD: {group: technology, kind: stock}
+  PANW: {group: technology, kind: stock}
+  SOXX: {group: technology, kind: etf}
+  QCOM: {group: technology, kind: stock}
+  CSCO: {group: technology, kind: stock}
+  ADBE: {group: technology, kind: stock}
+  SHOP: {group: technology, kind: stock}
+  STX: {group: technology, kind: stock}
+  IBM: {group: technology, kind: stock}
+  ASML: {group: technology, kind: stock}
+  WDC: {group: technology, kind: stock}
+  ANET: {group: technology, kind: stock}
+  SNOW: {group: technology, kind: stock}
+  NET: {group: technology, kind: stock}
+  APP: {group: technology, kind: stock}
+  IGV: {group: technology, kind: etf}
+  INTU: {group: technology, kind: stock}
+  IBIT: {group: crypto, kind: etf}
+  RIOT: {group: crypto, kind: stock}
+  ETHA: {group: crypto, kind: etf}
+  EWY: {group: international, kind: etf}
+  KWEB: {group: international, kind: etf}
+  ASHR: {group: international, kind: etf}
+  NKE: {group: consumer, kind: stock}
+  BABA: {group: consumer, kind: stock}
+  RIVN: {group: consumer, kind: stock}
+  F: {group: consumer, kind: stock}
+  LULU: {group: consumer, kind: stock}
+  BKNG: {group: consumer, kind: stock}
+  CVNA: {group: consumer, kind: stock}
+  DKNG: {group: consumer, kind: stock}
+  CCL: {group: consumer, kind: stock}
+  CMG: {group: consumer, kind: stock}
+  RCL: {group: consumer, kind: stock}
+  TGT: {group: consumer, kind: stock}
+  XRT: {group: consumer, kind: etf}
+  HD: {group: consumer, kind: stock}
+  PDD: {group: consumer, kind: stock}
+  GM: {group: consumer, kind: stock}
+  HYG: {group: bonds, kind: etf}
+  LQD: {group: bonds, kind: etf}
+  IEF: {group: bonds, kind: etf}
+  BA: {group: industrials, kind: stock}
+  UNP: {group: industrials, kind: stock}
+  VRT: {group: industrials, kind: stock}
+  AAL: {group: industrials, kind: stock}
+  CAT: {group: industrials, kind: stock}
+  GEV: {group: industrials, kind: stock}
+  DAL: {group: industrials, kind: stock}
+  UAL: {group: industrials, kind: stock}
+  SOFI: {group: financials, kind: stock}
+  GS: {group: financials, kind: stock}
+  MS: {group: financials, kind: stock}
+  PYPL: {group: financials, kind: stock}
+  BX: {group: financials, kind: stock}
+  C: {group: financials, kind: stock}
+  WFC: {group: financials, kind: stock}
+  SCHW: {group: financials, kind: stock}
+  AXP: {group: financials, kind: stock}
+  COF: {group: financials, kind: stock}
+  V: {group: financials, kind: stock}
+  USB: {group: financials, kind: stock}
+  MRNA: {group: healthcare, kind: stock}
+  HIMS: {group: healthcare, kind: stock}
+  UNH: {group: healthcare, kind: stock}
+  NVO: {group: healthcare, kind: stock}
+  LLY: {group: healthcare, kind: stock}
+  PFE: {group: healthcare, kind: stock}
+  CVS: {group: healthcare, kind: stock}
+  GILD: {group: healthcare, kind: stock}
+  ABBV: {group: healthcare, kind: stock}
+  BMY: {group: healthcare, kind: stock}
+  MRK: {group: healthcare, kind: stock}
+  AMGN: {group: healthcare, kind: stock}
+  JNJ: {group: healthcare, kind: stock}
+  FCX: {group: metals, kind: stock}
+  GDXJ: {group: metals, kind: etf}
+  CLF: {group: metals, kind: stock}
+  COPX: {group: metals, kind: etf}
+  NEM: {group: metals, kind: stock}
+  OXY: {group: energy, kind: stock}
+  CVX: {group: energy, kind: stock}
+  COP: {group: energy, kind: stock}
+  XOM: {group: energy, kind: stock}
+  UNG: {group: energy, kind: etf}
+  DVN: {group: energy, kind: stock}
+  DIS: {group: communication, kind: stock}
+  T: {group: communication, kind: stock}
+  VZ: {group: communication, kind: stock}
+  RDDT: {group: communication, kind: stock}
+  PM: {group: defensive, kind: stock}
+  WMT: {group: defensive, kind: stock}
+  COST: {group: defensive, kind: stock}
+  PG: {group: defensive, kind: stock}
+  KO: {group: defensive, kind: stock}
+  NEE: {group: defensive, kind: stock}
+  RSP: {group: us_index, kind: etf}
 benchmark: SPY
 
 screener:
@@ -49,7 +164,7 @@ screener:
   avg_volume_days: 63           # SWING: 3 months
   min_iv_history_days: 200      # OA: IV Rank looks back one year
   earnings_blackout: true       # PROPOSED: no entry if earnings fall before the planned exit
-  max_candidates: 15            # PROPOSED
+  max_candidates: 30            # PROPOSED: more, since the universe grew to 151 symbols
 
 technical:
   sma_fast: 50                  # SWING
@@ -82,9 +197,11 @@ analyst:
     aggressive_beta: 1.5        # PROPOSED
 
 strategist:
-  buy_premium: true             # false = sell premium or hold cash
+  # OWNER: sell premium on both sides. Bull puts when bullish, bear calls when bearish, condors when neutral.
+  only_strategies: [short_put_spread, short_call_spread, iron_condor]
+  buy_premium: false            # false = sell premium or hold cash
   iv_rank_sell: 50              # OA
-  iv_rank_aggressive: 70        # OA
+  iv_rank_aggressive: 101       # OA: 70, where butterflies start. Above 100 means condors only
   iv_rank_calendar_max: 30      # PROPOSED
   min_iv_hv_ratio: 1.0          # OA edge: implied overstates realised volatility
   dte:                          # OA: sellers 30-60, buyers 60-90
@@ -93,13 +210,13 @@ strategist:
     calendar_front: {min: 28, target: 35, max: 45}
     calendar_gap: {min: 21, target: 30, max: 45}
   delta:
-    spread_short: 0.30          # OA: 70% probability of success
+    spread_short: 0.16          # PROPOSED: 30 is OA. Further away held up better over 30 years of SPY
     condor_short: 0.15          # OA: 15 delta each side
     debit_long: 0.55            # PROPOSED
     debit_short: 0.30           # PROPOSED
-  wing_expected_move: 0.35      # PROPOSED: spread width as a share of the expected move
+  wing_expected_move: 1.0       # PROPOSED: spread width as a share of the expected move. Costs matter less when wide
   butterfly_wing_expected_move: 1.0   # PROPOSED
-  min_credit_to_width: 0.20     # PROPOSED: "take in enough money to cover the risk"
+  min_credit_to_width: 0.03     # PROPOSED: low, because wide spreads far from the price collect little
   min_expected_value: 0.0       # PROPOSED: after costs, as a share of max loss
   direction_drift: 0.10         # PROPOSED: standard deviations of drift at score 100
   max_leg_spread_pct: 0.15      # PROPOSED: bid-ask width / mid

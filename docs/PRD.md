@@ -51,15 +51,16 @@ No system earns money in every market state, and this document does not promise 
 
 | IV Rank | Bullish | Neutral | Bearish |
 |---|---|---|---|
-| 70–100 | Short put spread | Iron butterfly | Short call spread |
-| 50–70 | Short put spread | Iron condor | Short call spread |
-| 0–50 | Call debit spread | Calendar (IV Rank below 30 only) | Put debit spread |
+| 50–100 | Short put spread (bull put) | Iron condor | Short call spread (bear call) |
+| 0–50 | Hold cash | Hold cash | Hold cash |
 
-Straddles and strangles, which Option Alpha uses above 70, are replaced by the iron butterfly, which is its own defined-risk alternative. If nothing qualifies, the system holds cash. That is a valid decision and is recorded.
+**[owner]**, December 2026: sell premium on both sides, so falling markets can pay too. The earlier method also bought spreads and calendars below IV Rank 50 and sold iron butterflies above 70. The code still supports them, and the backtests named "First method" use them.
+
+**Universe.** 151 symbols whose options trade at least 10,000 contracts a day, plus a few ETFs from the first list that trade less. Volume was measured on one day, 23 December 2026 (`option-volume` command). Each contract is still checked for its own spread and open interest before a trade. If nothing qualifies, the system holds cash. That is a valid decision and is recorded.
 
 | Strategy | Days to expiration | Strikes | Take profit |
 |---|---|---|---|
-| Short put / call spread | 30–60, target 45 | Short leg near 30 delta | 50% of credit |
+| Short put / call spread | 30–60, target 45 | Short leg near 16 delta, wings one expected move wide | 50% of credit |
 | Iron condor | 30–60, target 45 | Short legs near 15 delta | 50% of credit |
 | Iron butterfly | 30–60, target 45 | Short legs at the money | 25% of credit |
 | Call / put debit spread | 60–90, target 70 | Long near 55 delta, short near 30 | 50% of max profit |
@@ -105,7 +106,7 @@ Rules between agents:
 2. Exits are processed before entries, and exits are never blocked by entry limits or by a halt.
 3. Missing data means "no trade", never a guess.
 4. The Technical Analyst reports facts and the Analyst interprets them, so each can be tested alone.
-   ChartSchool's rules (`quant/indicators.py`) are reported by family and do not affect trades: on 37 symbols since
+   ChartSchool's rules (`quant/indicators.py`) are reported by family and do not affect trades: on the first 37 symbols since
    2004, none forecast direction both before and after 2016. Very narrow bands were followed by larger moves in both.
 
 ### Trading cycle
