@@ -114,7 +114,12 @@ def dashboard(db: Session = Depends(get_db)) -> dict[str, Any]:
 def positions(db: Session = Depends(get_db)) -> dict[str, Any]:
     rows = db.scalars(select(PositionRow).options(selectinload(PositionRow.legs))
                       .order_by(PositionRow.id.desc())).all()
-    return {"open": [position_json(r) for r in rows if r.status == "open"],
+    portfolio = load_portfolio(db)
+    db.commit()
+    base = [{"symbol": h.symbol, "shares": h.shares, "price": h.price, "value": round(h.value, 2),
+             "share_pct": round(h.value / portfolio.equity * 100, 1), "pnl": round(h.value - h.cost, 2),
+             "rebalanced_on": h.rebalanced_on} for h in portfolio.holdings.values()]
+    return {"base": base, "open": [position_json(r) for r in rows if r.status == "open"],
             "closed": [position_json(r) for r in rows if r.status == "closed"][:200],
             "performance": performance.review(to_position(r) for r in rows)}
 

@@ -4,11 +4,11 @@ An automated options trading system with virtual money. It follows Option Alpha'
 
 Site: https://barazaninaor.github.io/nalpha/ (login required)
 
-> A research tool, not investment advice. **In the backtest the current method earns a little and is far from the goal: a steady income of 10% a year or more, with low volatility, in every market.** See below.
+> A research tool, not investment advice. **In the backtest the current method earned about 7% a year with half of SPY's volatility. That is short of the goal: a steady income of 10% a year or more, in every market.** See below.
 
 ## How it works
 
-The system runs about every 30 minutes in New York market hours. It only sells premium: bull puts when bullish, bear calls when bearish and both the market and the symbol are below their 200-day averages, and cash otherwise or when IV Rank is below 50. It scans 151 symbols with actively traded options.
+The system runs about every 30 minutes in New York market hours. Up to 80% of the portfolio is a base of stocks, bonds and gold (SPY, TLT, GLD). A fund below its 200-day average is sold. On top of it the system only sells premium: bull puts when bullish, bear calls when bearish and both the market and the symbol are below their 200-day averages, and cash otherwise or when IV Rank is below 50. It scans 151 symbols with actively traded options.
 
 | Agent | Job |
 |---|---|
@@ -17,6 +17,7 @@ The system runs about every 30 minutes in New York market hours. It only sells p
 | Analyst | Turns those into a bullish, bearish or neutral forecast |
 | Strategist | Picks a defined-risk structure and prices it on real quotes |
 | Risk Manager | Sizes the trade or vetoes it. Nothing can overrule a veto |
+| Allocator | Keeps the base of funds, once a month, without borrowing |
 | Position Manager | Takes profit, stops losses, exits on time, rolls or settles open trades |
 | Market Regime | Names the environment: rising or falling, calm or nervous. Informs only |
 | Strategy Validator | Judges backtests independently and can reject them |
@@ -28,8 +29,11 @@ Decisions are plain rules, all in [`backend/config/strategy.yaml`](backend/confi
 
 | Experiment | Validator | Trades | Win rate | Return | Worst drawdown | Volatility | Falling months |
 |---|---|---|---|---|---|---|---|
-| Current method | Unproven | 426 | 82.2% | +3.9% | 7.0% | 4.9% | -0.14% |
-| Current method, original 37 symbols | Unproven | 205 | 84.4% | +4.0% | 5.4% | 2.9% | +0.14% |
+| Current method | Unproven | 391 | 82.1% | +30.9% | 8.2% | 8.5% | -1.03% |
+| Current method, original 37 symbols | Unproven | 206 | 84.5% | +29.9% | 8.4% | 7.6% | -0.92% |
+| Current method, no base | Unproven | 426 | 82.2% | +3.9% | 7.0% | 4.9% | -0.14% |
+| Base only | Unproven | 0 |  | +27.0% | 7.4% | 6.2% | -0.97% |
+| Base only, no trend rule | Unproven | 0 |  | +44.1% | 8.0% | 8.0% | -1.14% |
 | First method | Rejected | 460 | 56.3% | -10.6% | 16.7% | 8.0% | -0.89% |
 | First method, no stop loss | Rejected | 436 | 63.3% | -1.2% | 14.6% | 7.9% | -0.29% |
 | First method, no limit on buying | Unproven | 745 | 53.2% | +15.0% | 12.4% | 9.4% | -0.42% |
@@ -66,6 +70,7 @@ Falling months is the average monthly result when SPY fell. Idle cash earns noth
 
 How to read it:
 
+- Most of the current method's return comes from the base, not from the options. The options added about 0.8% a year and raised volatility from 6.2% to 8.5%.
 - Bear calls lost money in every version, over a period when the market mostly rose. Waiting for a falling market and symbol removed most of that loss. Wide bull puts and wide iron condors made money. More symbols meant more trades, not better ones.
 - "First method" is the system before December 2026. All rows except the current and wide ones build on it.
 - Prices and implied volatility are real. Option quotes are **modelled**, so this is evidence, not proof.

@@ -30,7 +30,7 @@ No system earns money in every market state, and this document does not promise 
 | Topic | Decision |
 |---|---|
 | Execution **[decided]** | Internal simulator first. IBKR paper adapter behind a switch, off by default |
-| Risk **[decided]** | Defined-risk structures only |
+| Risk **[decided]** | Defined-risk option structures only. **[owner]**, December 2026: plus a base of index funds, without borrowing |
 | Access **[decided]** | All data behind login. No public sign-up |
 | AI **[decided]** | Deterministic agents. No language model in any decision |
 | Stack **[decided]** | React + TypeScript + Vite; Python + FastAPI; PostgreSQL (Neon) |
@@ -50,6 +50,12 @@ No system earns money in every market state, and this document does not promise 
 ## Goal
 
 **[owner]**, December 2026: a steady income to live on. More than 10% a year is welcome, with no upper limit, but low volatility and results in falling markets come before beating SPY. The Backtest page checks each experiment against it: 10% a year, at most half of SPY's volatility, no average loss in falling months, and a profit in 70% of months. The last three limits are [proposed].
+
+## The base
+
+**[owner]**, December 2026. Up to 80% of the portfolio is SPY, TLT and GLD. Once a month each fund gets a share in inverse proportion to its 60-day volatility, and a fund below its 200-day average is sold until it recovers. Option trades may risk at most 20%, so cash always covers them. It runs in the simulator only: no share order is sent to a broker. Dividends are added to cash.
+
+Covered calls were tested as an alternative on real funds. Since 2016, those writing calls on SPY (PBP, XYLD) earned 7-8% a year with 14% volatility and lost 2.3-2.6% in the average falling month. They are not used: calmer than SPY, but not as calm as the base. One contract on SPY also needs 100 shares, most of this portfolio.
 
 ## 4. Response to every market state
 
@@ -97,6 +103,7 @@ Portfolio Manager ............ final decision, orchestration
 │   ├── Exposure Guard ....... capital, group, symbol, beta-weighted delta
 │   ├── Stress Tester ........ price and volatility shocks
 │   └── Circuit Breaker ...... drawdown halt, manual halt
+├── Allocator ................ keeps the base of stocks, bonds and gold, once a month
 ├── Position Manager ......... profit target, time exit, roll, dividend risk
 ├── Executor ................. simulator or IBKR paper
 ├── Market Regime ............ names the environment, informs only

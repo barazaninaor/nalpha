@@ -144,6 +144,15 @@ class YahooMarket:
     def iv_history(self, symbol: str) -> np.ndarray:
         return self._iv_histories.get(symbol, np.array([]))
 
+    def dividends(self, symbol: str, after: date) -> float | None:
+        """Dollars per share with an ex-date after `after`, up to today."""
+        try:
+            paid = yf.Ticker(symbol).dividends
+        except Exception as error:
+            log.warning("%s: no dividends (%s)", symbol, type(error).__name__)
+            return None
+        return float(sum(v for d, v in paid.items() if after < d.date() <= self.today))
+
     def events(self, symbol: str) -> Events:
         try:
             calendar = yf.Ticker(symbol).calendar or {}

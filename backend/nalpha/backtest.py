@@ -105,9 +105,16 @@ SINGLES = ("short_put_spread", "short_call_spread", "iron_condor", "iron_butterf
            "put_debit_spread", "calendar")
 
 
+def without_base(config: dict[str, Any]) -> dict[str, Any]:
+    changed = copy.deepcopy(config)
+    changed["base"] = None
+    changed["risk"]["max_total_risk_pct"] = 50
+    return changed
+
+
 def first_method(config: dict[str, Any]) -> dict[str, Any]:
     """The method before December 2026: every structure, closer strikes, narrow wings, 37 symbols."""
-    changed = copy.deepcopy(config)
+    changed = without_base(config)
     changed["strategist"].update(only_strategies=None, bear_call_needs=None, buy_premium=True,
                                  wing_expected_move=0.35,
                                  iv_rank_aggressive=70,
@@ -120,7 +127,7 @@ def first_method(config: dict[str, Any]) -> dict[str, Any]:
 
 def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Named variants, one question each. All but the current and wide ones start from the first method."""
-    current, config = config, first_method(config)
+    current, premium, config = config, without_base(config), first_method(config)
 
     def variant(**strategist: Any) -> dict[str, Any]:
         changed = copy.deepcopy(config)
@@ -137,9 +144,16 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
     no_stops["management"]["stop_loss"] = None
     original = copy.deepcopy(current)
     original["universe"] = dict(list(current["universe"].items())[:37])
+    base_only = copy.deepcopy(current)
+    base_only["risk"]["max_new_positions_per_day"] = 0
+    no_trend = copy.deepcopy(base_only)
+    no_trend["base"]["trend_rule"] = False
     result = {
         "Current method": current,
         "Current method, original 37 symbols": original,
+        "Current method, no base": premium,
+        "Base only": base_only,
+        "Base only, no trend rule": no_trend,
         "First method": config,
         "First method, no stop loss": no_stops,
         "First method, no limit on buying": unlimited,
@@ -167,7 +181,7 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
                              ("Bull put and iron condor", ["short_put_spread", "iron_condor"]),
                              ("Bull put, bear call and condor",
                               ["short_put_spread", "short_call_spread", "iron_condor"])):
-        result[f"{name}, wide"] = copy.deepcopy(current)
+        result[f"{name}, wide"] = copy.deepcopy(premium)
         result[f"{name}, wide"]["strategist"]["only_strategies"] = strategies
         result[f"{name}, wide"]["strategist"]["bear_call_needs"] = None
     # When is a bear call right? Three definitions of "falling", fixed before looking at any result.
@@ -175,7 +189,7 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
         for title, strategies in (("Bull put, bear call when", ["short_put_spread", "short_call_spread"]),
                                   ("Bear call only when", ["short_call_spread"])):
             if needs == "both" and len(strategies) == 2:
-                continue  # that is the current method
-            result[f"{title} {name}"] = copy.deepcopy(current)
+                continue  # that is the current method without its base
+            result[f"{title} {name}"] = copy.deepcopy(premium)
             result[f"{title} {name}"]["strategist"].update(only_strategies=strategies, bear_call_needs=needs)
     return result

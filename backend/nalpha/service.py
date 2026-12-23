@@ -22,6 +22,7 @@ from nalpha.db import (
     AgentReport,
     Cycle,
     EquitySnapshot,
+    HoldingRow,
     IvHistory,
     OptionPrices,
     OrderRow,
@@ -30,7 +31,7 @@ from nalpha.db import (
     SystemState,
     utcnow,
 )
-from nalpha.domain import MULTIPLIER, Leg, Portfolio, Position
+from nalpha.domain import MULTIPLIER, Holding, Leg, Portfolio, Position
 from nalpha.quant import black_scholes as bs
 
 log = logging.getLogger(__name__)
@@ -40,6 +41,8 @@ RECORDED_RANGE = (0.85, 1.05)         # strikes as a share of the price
 FIELDS = ("symbol", "group", "strategy", "direction", "contracts", "opened_on", "open_cash", "max_profit",
           "max_loss", "pop", "entry_spot", "entry_iv", "entry_iv_rank", "beta", "score", "commissions", "rolls",
           "mark", "spot", "status", "closed_on", "exit_reason", "realized_pnl")
+
+HOLDING_FIELDS = ("symbol", "shares", "cost", "price", "beta", "rebalanced_on", "dividends_to")
 
 
 class CycleBusy(Exception):
@@ -65,7 +68,9 @@ def load_portfolio(db: Session) -> Portfolio:
     state = system_state(db)
     rows = db.scalars(select(PositionRow).where(PositionRow.status == "open").order_by(PositionRow.id)
                       .options(selectinload(PositionRow.legs)))
-    return Portfolio(state.cash, state.peak_equity, [to_position(r) for r in rows], state.halted)
+    holdings = {h.symbol: Holding(**{name: getattr(h, name) for name in HOLDING_FIELDS})
+                for h in db.scalars(select(HoldingRow).order_by(HoldingRow.symbol))}
+    return Portfolio(state.cash, state.peak_equity, [to_position(r) for r in rows], state.halted, holdings)
 
 
 def save_position(db: Session, position: Position) -> PositionRow:
@@ -150,6 +155,12 @@ def save(db: Session, cycle: Cycle, portfolio: Portfolio, result: CycleResult, m
                         commission=order.commission, legs=order.legs, note=order.note[:200]))
     for position in portfolio.positions:
         save_position(db, position)
+    for trade in result.fund_trades:  # contracts holds the number of shares
+        db.add(OrderRow(cycle_id=cycle.id, symbol=trade.symbol, kind="buy" if trade.shares > 0 else "sell",
+                        status="filled", contracts=abs(trade.shares),
+                        net=-trade.price if trade.shares > 0 else trade.price, commission=trade.cost, legs=[]))
+    for holding in portfolio.holdings.values():
+        db.merge(HoldingRow(**{name: getattr(holding, name) for name in HOLDING_FIELDS}))
     db.add_all(AgentReport(cycle_id=cycle.id, agent=r.agent, symbol=r.subject, verdict=r.verdict, score=r.score,
                            reasons=r.reasons, details=r.details) for r in result.reports)
     state = system_state(db)

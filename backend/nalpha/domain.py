@@ -123,15 +123,41 @@ class Position:
 
 
 @dataclass
+class Holding:
+    """Shares of an index fund in the base."""
+    symbol: str
+    shares: int
+    cost: float           # dollars paid for the shares held
+    price: float
+    beta: float
+    rebalanced_on: date
+    dividends_to: date    # dividends up to this day are already in cash
+
+    @property
+    def value(self) -> float:
+        return self.shares * self.price
+
+
+@dataclass
 class Portfolio:
     cash: float
     peak_equity: float
     positions: list[Position] = field(default_factory=list)
     halted: bool = False
+    holdings: dict[str, Holding] = field(default_factory=dict)
 
     @property
     def equity(self) -> float:
-        return self.cash + sum(p.market_value for p in self.positions)
+        return self.cash + self.base_value + sum(p.market_value for p in self.positions)
+
+    @property
+    def base_value(self) -> float:
+        return sum(h.value for h in self.holdings.values())
+
+    @property
+    def base_exposure(self) -> float:
+        """The base in market terms. A negative beta is not trusted to protect in a crash."""
+        return sum(h.value * max(h.beta, 0.0) for h in self.holdings.values())
 
     @property
     def risk(self) -> float:

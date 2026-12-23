@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
+from nalpha.agents.allocator import Allocator, FundTrade
 from nalpha.agents.analyst import Analyst
 from nalpha.agents.position_manager import Action, PositionManager
 from nalpha.agents.regime import MarketRegime
@@ -39,6 +40,7 @@ class CycleResult:
     day: date
     reports: list[Report] = field(default_factory=list)
     orders: list[Order] = field(default_factory=list)
+    fund_trades: list[FundTrade] = field(default_factory=list)
 
 
 def describe(quotes: list[Quote], quantities: list[int]) -> list[dict[str, Any]]:
@@ -53,7 +55,7 @@ class PortfolioManager:
         self.config, self.broker = config, broker
         self.screener, self.technical = Screener(config), TechnicalAnalyst(config)
         self.analyst, self.strategist = Analyst(config), Strategist(config)
-        self.regime = MarketRegime()
+        self.regime, self.allocator = MarketRegime(), Allocator(config)
         self.risk, self.positions = RiskManager(config), PositionManager(config)
 
     def run(self, market: Market, portfolio: Portfolio, opened_today: int = 0,
@@ -62,7 +64,13 @@ class PortfolioManager:
         benchmark = self.config["benchmark"]
         result.reports.append(self.regime.review(market.bars(benchmark), market.iv(benchmark),
                                                  market.iv_history(benchmark)))
+        self.allocator.update(market, portfolio)
         self._manage(market, portfolio, result)
+        # The base exists only in the simulator. No share order is ever sent to a broker.
+        if market.is_open and self.broker.name == "simulator" and self.allocator.due(market, portfolio):
+            halted = self.risk.breaker.problem(portfolio) is not None
+            reports, result.fund_trades = self.allocator.rebalance(market, portfolio, halted)
+            result.reports += reports
         portfolio.peak_equity = max(portfolio.peak_equity, portfolio.equity)
         if market.is_open:
             # A symbol closed today waits until tomorrow, or a stop could be followed by the same trade.

@@ -153,7 +153,7 @@ class OrderRow(Base):
     cycle_id: Mapped[int] = mapped_column(ForeignKey("cycles.id"), index=True)
     position_id: Mapped[int | None] = mapped_column(ForeignKey("positions.id"), index=True)
     symbol: Mapped[str] = mapped_column(String(12))
-    kind: Mapped[str] = mapped_column(String(8))  # open, close, roll, settle
+    kind: Mapped[str] = mapped_column(String(8))  # open, close, roll, settle, or buy and sell for funds
     status: Mapped[str] = mapped_column(String(12))  # filled, not_filled
     contracts: Mapped[int]
     net: Mapped[float] = mapped_column(Price)
@@ -161,6 +161,17 @@ class OrderRow(Base):
     legs: Mapped[list[Any]]
     note: Mapped[str] = mapped_column(String(200), default="")
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class HoldingRow(Base):
+    __tablename__ = "holdings"
+    symbol: Mapped[str] = mapped_column(String(12), primary_key=True)
+    shares: Mapped[int]
+    cost: Mapped[float] = mapped_column(Money)
+    price: Mapped[float] = mapped_column(Price)
+    beta: Mapped[float] = mapped_column(Float)
+    rebalanced_on: Mapped[date] = mapped_column(Date)
+    dividends_to: Mapped[date] = mapped_column(Date)
 
 
 class EquitySnapshot(Base):

@@ -27,7 +27,8 @@ export const Strategy = () => {
         </Table>
       </Card>
       <Card title="What the system leans on">
-        <p>Only selling premium, on both sides. A bull put earns if the price rises, stands still or falls a little. A bear call earns if it falls, stands still or rises a little.</p>
+        <p>A base of stocks (SPY), bonds (TLT) and gold (GLD) takes up to 80% of the portfolio. Calmer funds get more, and a fund below its 200-day average is sold. Nothing is borrowed.</p>
+        <p>On top of it, only selling premium, on both sides. A bull put earns if the price rises, stands still or falls a little. A bear call earns if it falls, stands still or rises a little.</p>
         <p>A bear call also needs the market and the symbol to be below their 200-day averages. Without this rule bear calls lost money in the backtest.</p>
         <p>The short strike sits near 16 delta, about one expected move away, and the protection is far below or above it, so costs take a smaller share of the premium.</p>
         <p>Every trade has a profit target and a stop loss. The system checks them on each run, about every 30 minutes in market hours. They are not orders waiting at a broker.</p>

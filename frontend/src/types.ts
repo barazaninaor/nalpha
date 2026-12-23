@@ -7,6 +7,8 @@ export type Position = {
   iv_rank: number; score: number; rolls: number; exit_reason: string | null; pnl: number; legs: Leg[]
 }
 
+export type Fund = { symbol: string; shares: number; price: number; value: number; share_pct: number; pnl: number; rebalanced_on: string }
+
 export type Summary = {
   trades: number; pnl: number; win_rate: number; predicted_pop: number; average_win: number
   average_loss: number; profit_factor: number | null; average_days: number

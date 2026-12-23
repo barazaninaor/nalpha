@@ -61,6 +61,9 @@ class SyntheticMarket:
     def events(self, symbol: str) -> Events:
         return Events(min((d for d in self._earnings.get(symbol, []) if d >= self.today), default=None))
 
+    def dividends(self, symbol: str, after: date) -> float:
+        return 0.0  # the adjusted prices already contain them
+
     def expirations(self, symbol: str) -> list[date]:
         months = [(self.today.year + (self.today.month - 1 + k) // 12, (self.today.month - 1 + k) % 12 + 1)
                   for k in range(6)]

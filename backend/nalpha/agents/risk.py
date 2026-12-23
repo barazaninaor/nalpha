@@ -50,11 +50,11 @@ class StressTester:
     def __init__(self, config: dict[str, Any]) -> None:
         self.scenarios = config["stress_scenarios"]
 
-    def worst(self, items: list[Position | Proposal], today: Any, rate: float) -> float:
+    def worst(self, items: list[Position | Proposal], today: Any, rate: float, base: float = 0.0) -> float:
         """Largest dollar loss over all scenarios, as a positive number."""
         worst = 0.0
         for move, iv_change in self.scenarios:
-            change = 0.0
+            change = base * move
             for item in items:
                 shocked = item.spot * max(1 + move * item.beta, 0.05)
                 before = payoff.value_at(item.legs, item.spot, today, rate)
@@ -120,7 +120,7 @@ class RiskManager:
         while contracts >= 1:
             proposal.contracts = contracts
             after = before + beta_delta(proposal, today, rate)
-            loss = self.stress.worst([*portfolio.positions, proposal], today, rate)
+            loss = self.stress.worst([*portfolio.positions, proposal], today, rate, portfolio.base_exposure)
             if abs(after) > delta_limit and abs(after) > abs(before):
                 reason = f"Would push market exposure to {after / equity:+.0%} of equity"
             elif loss > stress_limit:

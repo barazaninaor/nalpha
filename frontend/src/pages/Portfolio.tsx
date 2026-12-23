@@ -2,7 +2,7 @@ import { useApi } from '../api'
 import { PerformanceTables } from '../components/PerformanceTables'
 import { Badge, Card, Loading, Table, Title } from '../components/ui'
 import { label, money, percent, shortDate, signedMoney, tone } from '../format'
-import type { Leg, Performance, Position } from '../types'
+import type { Fund, Leg, Performance, Position } from '../types'
 
 const legs = (items: Leg[]) =>
   items.map((l) => `${l.quantity > 0 ? '+' : '−'}${Math.abs(l.quantity)} ${l.strike}${l.right}`).join('  ')
@@ -13,7 +13,7 @@ const Side = ({ side }: { side: Position['side'] }) => (
 )
 
 export const Portfolio = () => {
-  const { data, error, slow } = useApi<{ open: Position[]; closed: Position[]; performance: Performance }>('/positions')
+  const { data, error, slow } = useApi<{ base?: Fund[]; open: Position[]; closed: Position[]; performance: Performance }>('/positions')
   if (!data) return <Loading slow={slow} error={error} />
   return (
     <>
@@ -42,6 +42,25 @@ export const Portfolio = () => {
             ))}
           </Table>
         ) : <p className="muted">No open positions. The system holds cash when no trade meets every rule.</p>}
+      </Card>
+      <Card title="Base: stocks, bonds and gold">
+        <p className="muted">Checked once a month. A fund below its 200-day average is sold, and its share waits in cash.</p>
+        {data.base?.length ? (
+          <Table head={['Fund', 'Shares', 'Price', 'Value', 'Share of portfolio', 'Result now', 'Last check']}
+            values={data.base.map((f) => [f.symbol, f.shares, f.price, f.value, f.share_pct, f.pnl, f.rebalanced_on])}>
+            {data.base.map((f) => (
+              <tr key={f.symbol}>
+                <th scope="row">{f.symbol}</th>
+                <td>{f.shares}</td>
+                <td>{money(f.price)}</td>
+                <td>{money(f.value)}</td>
+                <td>{percent(f.share_pct)}</td>
+                <td className={tone(f.pnl)}>{signedMoney(f.pnl)}</td>
+                <td>{shortDate(f.rebalanced_on)}</td>
+              </tr>
+            ))}
+          </Table>
+        ) : <p className="muted">The base is bought on the first run in market hours.</p>}
       </Card>
       <PerformanceTables data={data.performance} />
       <Card title={`Closed trades (${data.closed.length})`}>

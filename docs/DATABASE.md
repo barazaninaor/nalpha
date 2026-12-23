@@ -1,6 +1,6 @@
 # Database design
 
-PostgreSQL on Neon, in a project used only by Nalpha. Eleven tables.
+PostgreSQL on Neon, in a project used only by Nalpha. Twelve tables.
 
 ## What deliberately has no table
 
@@ -24,7 +24,8 @@ PostgreSQL on Neon, in a project used only by Nalpha. Eleven tables.
 | `agent_reports` | one agent's verdict on one subject in a cycle | Explains every decision |
 | `positions` | one options trade from open to close | The portfolio |
 | `position_legs` | one contract in a position | Needed to value and close it |
-| `orders` | one open, close or roll with its fill | Money trail |
+| `holdings` | one index fund in the base, with its shares | The base under the option trades |
+| `orders` | one open, close or roll with its fill, or a fund bought or sold | Money trail |
 | `equity_snapshots` | portfolio value and Greeks on a day | Equity curve and drawdown |
 | `backtest_runs` | one backtest with parameters and results | Reproducible research |
 
