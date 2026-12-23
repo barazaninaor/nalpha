@@ -1,0 +1,151 @@
+# Every threshold the agents use. Sources:
+#   OA       = Option Alpha course      SWING = swing course
+#   PROPOSED = chosen for Nalpha, not taken from either course
+
+universe:
+  # group = correlation bucket used by the Exposure Guard
+  SPY: {group: us_index, kind: etf}
+  QQQ: {group: us_index, kind: etf}
+  IWM: {group: us_index, kind: etf}
+  DIA: {group: us_index, kind: etf}
+  SMH: {group: technology, kind: etf}
+  XLK: {group: technology, kind: etf}
+  AAPL: {group: technology, kind: stock}
+  MSFT: {group: technology, kind: stock}
+  NVDA: {group: technology, kind: stock}
+  AMD: {group: technology, kind: stock}
+  PLTR: {group: technology, kind: stock}
+  GOOGL: {group: communication, kind: stock}
+  META: {group: communication, kind: stock}
+  NFLX: {group: communication, kind: stock}
+  AMZN: {group: consumer, kind: stock}
+  TSLA: {group: consumer, kind: stock}
+  XLY: {group: consumer, kind: etf}
+  XLP: {group: defensive, kind: etf}
+  XLU: {group: defensive, kind: etf}
+  XLV: {group: healthcare, kind: etf}
+  XBI: {group: healthcare, kind: etf}
+  XLF: {group: financials, kind: etf}
+  KRE: {group: financials, kind: etf}
+  JPM: {group: financials, kind: stock}
+  BAC: {group: financials, kind: stock}
+  XLE: {group: energy, kind: etf}
+  XOP: {group: energy, kind: etf}
+  USO: {group: energy, kind: etf}
+  XLI: {group: industrials, kind: etf}
+  GLD: {group: metals, kind: etf}
+  SLV: {group: metals, kind: etf}
+  GDX: {group: metals, kind: etf}
+  TLT: {group: bonds, kind: etf}
+  EEM: {group: international, kind: etf}
+  EFA: {group: international, kind: etf}
+  FXI: {group: international, kind: etf}
+  EWZ: {group: international, kind: etf}
+benchmark: SPY
+
+screener:
+  min_price: 10                 # SWING: below $10 needs different treatment
+  min_avg_volume: 250000        # SWING
+  avg_volume_days: 63           # SWING: 3 months
+  min_iv_history_days: 200      # OA: IV rank looks back one year
+  earnings_blackout: true       # PROPOSED: no entry if earnings fall before the planned exit
+  max_candidates: 15            # PROPOSED
+
+technical:
+  sma_fast: 50                  # SWING
+  sma_slow: 200                 # SWING
+  atr_days: 14                  # SWING
+  swing_window: 5               # PROPOSED: bars each side that define a swing point
+  level_lookback: 252           # PROPOSED
+  level_tolerance_atr: 0.75     # PROPOSED: touches within this distance are the same level
+  breakout_rel_volume: 1.5      # PROPOSED: SWING asks for "significant" volume growth
+  gap_min_pct: 3.0              # SWING: 1-3% gaps are not interesting
+  consolidation_days: 15        # PROPOSED
+  consolidation_ratio: 0.6      # PROPOSED: recent range against the prior range
+
+analyst:
+  bullish_at: 25                # PROPOSED
+  bearish_at: -25               # PROPOSED
+  weights:                      # PROPOSED weights on SWING signals
+    trend_structure: 20
+    weekly_trend: 20            # SWING: weekly chart has priority
+    moving_averages: 20         # SWING: among the strongest indications
+    breakout: 15
+    gap: 10
+    volume_confirmation: 10
+    climax: 10
+  identity:                     # SWING identity card
+    speculative_atr_pct: 5.0    # PROPOSED
+    aggressive_atr_pct: 3.0     # PROPOSED
+    wide_year_range: 2.0        # SWING: 52-week high/low above 2 is volatile
+    aggressive_beta: 1.5        # PROPOSED
+
+strategist:
+  iv_rank_sell: 50              # OA
+  iv_rank_aggressive: 70        # OA
+  iv_rank_calendar_max: 30      # PROPOSED
+  min_iv_hv_ratio: 1.0          # OA edge: implied overstates realised volatility
+  dte:                          # OA: sellers 30-60, buyers 60-90
+    credit: {min: 30, target: 45, max: 60}
+    debit: {min: 60, target: 70, max: 90}
+    calendar_front: {min: 28, target: 35, max: 45}
+    calendar_gap: {min: 21, target: 30, max: 45}
+  delta:
+    spread_short: 0.30          # OA: 70% probability of success
+    condor_short: 0.15          # OA: 15 delta each side
+    debit_long: 0.55            # PROPOSED
+    debit_short: 0.30           # PROPOSED
+  wing_expected_move: 0.35      # PROPOSED: spread width as a share of the expected move
+  butterfly_wing_expected_move: 1.0   # PROPOSED
+  min_credit_to_width: 0.20     # PROPOSED: "take in enough money to cover the risk"
+  min_expected_value: 0.0       # PROPOSED: after costs, as a share of max loss
+  direction_drift: 0.10         # PROPOSED: standard deviations of drift at score 100
+  max_leg_spread_pct: 0.15      # PROPOSED: bid-ask width / mid
+  max_leg_spread_abs: 0.10      # PROPOSED: always acceptable below this many dollars
+  min_open_interest: 100        # PROPOSED
+
+management:
+  take_profit:                  # OA
+    short_put_spread: 0.50
+    short_call_spread: 0.50
+    iron_condor: 0.50
+    iron_butterfly: 0.25
+    call_debit_spread: 0.50
+    put_debit_spread: 0.50
+    calendar: 0.25
+  exit_dte: 15                  # OA: enter near 45 days, leave near 15
+  roll_tested_delta: 0.30       # OA
+  roll_min_dte: 21              # PROPOSED
+  max_rolls: 1                  # PROPOSED
+  exit_debit_on_reversal: true  # SWING: "would you buy it now?"
+
+risk:
+  credit_risk_min_pct: 1.5      # OA scale 1-5%
+  credit_risk_max_pct: 3.0      # OA: stay mostly at 1-3%
+  debit_risk_pct: 1.0           # OA: 1% or less for buyers
+  max_total_risk_pct: 50        # OA: never more than 50-60% deployed
+  max_group_risk_pct: 15        # PROPOSED
+  max_new_positions_per_day: 3  # PROPOSED
+  max_beta_delta_pct: 40        # PROPOSED
+  max_stress_loss_pct: 15       # PROPOSED
+  max_drawdown_pct: 15          # PROPOSED
+  stress_scenarios:             # PROPOSED: [price change, relative IV change]
+    - [-0.10, 0.50]
+    - [-0.05, 0.25]
+    - [0.05, -0.15]
+    - [0.10, 0.10]
+    - [-0.20, 1.00]
+
+execution:
+  starting_cash: 100000         # PROPOSED
+  slippage: 0.5                 # PROPOSED: 0 = fill at mid, 1 = pay the full spread
+  commission_per_contract: 0.65 # PROPOSED
+
+pricing:
+  risk_free_rate: 0.04          # PROPOSED
+
+backtest_model:                 # PROPOSED: used only where real quotes do not exist
+  put_skew: 0.12                # relative IV added per standard deviation below spot
+  call_skew: -0.03              # relative IV added per standard deviation above spot
+  half_spread_pct: 0.02
+  half_spread_min: 0.01

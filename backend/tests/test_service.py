@@ -1,0 +1,166 @@
+from datetime import date
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+from nalpha import service
+from nalpha.api import auth
+from nalpha.api.main import app
+from nalpha.broker.ibkr import AccountRefused, IbkrPaperBroker, check_account
+from nalpha.broker.simulator import SimulatorBroker
+from nalpha.db import AgentReport, Base, Cycle, EquitySnapshot, IvHistory, OrderRow, PositionRow, User
+from tests.conftest import wave
+
+
+@pytest.fixture
+def db():
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    Base.metadata.create_all(engine)
+    with Session(engine, expire_on_commit=False) as session:
+        yield session
+
+
+@pytest.fixture
+def market(config, make_market):
+    return make_market({s: wave(size=0.02 + i / 5000) for i, s in enumerate(config["universe"])}, iv_now=0.31)
+
+
+def test_cycle_is_saved_and_reloaded_exactly(db, config, market):
+    cycle = service.run_cycle(db, "manual", market, SimulatorBroker(config))
+    assert cycle.status == "done" and cycle.summary["opened"] >= 1
+    portfolio = service.load_portfolio(db)
+    snapshot = db.get(EquitySnapshot, date(2026, 6, 12))
+    assert portfolio.equity == pytest.approx(snapshot.equity, abs=1)
+    assert len(portfolio.positions) == cycle.summary["opened"] == db.query(OrderRow).count()
+    assert db.query(AgentReport).count() > 20
+    for p in portfolio.positions:
+        assert sum(leg.quantity for leg in p.legs) == 0
+
+
+def test_rerun_same_day_keeps_daily_limit(db, config, market):
+    for _ in range(3):
+        service.run_cycle(db, "manual", market, SimulatorBroker(config))
+    assert db.query(PositionRow).count() <= config["risk"]["max_new_positions_per_day"]
+    assert db.query(EquitySnapshot).count() == 1
+
+
+def test_only_one_cycle_at_a_time(db):
+    service.begin(db, "manual", "simulator")
+    with pytest.raises(service.CycleBusy):
+        service.begin(db, "manual", "simulator")
+
+
+def test_failed_cycle_releases_the_lock_and_changes_nothing(db, config, market):
+    class Broken(SimulatorBroker):
+        def execute(self, *args):
+            raise ConnectionError("secret detail")
+    with pytest.raises(ConnectionError):
+        service.run_cycle(db, "manual", market, Broken(config))
+    failed = db.scalar(select(Cycle).execution_options(populate_existing=True))
+    assert (failed.status, failed.error) == ("failed", "ConnectionError")
+    assert db.query(PositionRow).count() == 0
+    service.begin(db, "manual", "simulator")
+
+
+def test_broker_iv_is_not_overwritten(db):
+    day = date(2026, 6, 12)
+    assert service.store_iv(db, {"SPY": {day: 0.2}}, "ibkr") == 1
+    assert service.store_iv(db, {"SPY": {day: 0.9}}, "chain") == 0
+    assert db.get(IvHistory, ("SPY", day)).iv == 0.2
+
+
+# IBKR locks
+
+@pytest.mark.parametrize("port,managed,expected", [
+    (7496, ["DU1"], "DU1"), (4001, ["DU1"], "DU1"), (7497, ["DU1"], ""), (7497, ["U1"], "U1"),
+    (7497, ["DU2"], "DU1"), (7497, ["DU1", "DU2"], "DU1"), (7497, [], "DU1")])
+def test_ibkr_refuses_wrong_accounts(port, managed, expected):
+    with pytest.raises(AccountRefused):
+        check_account(port, managed, expected)
+
+
+def test_ibkr_broker_disconnects_when_refused(config, monkeypatch):
+    class FakeIB:
+        closed = False
+
+        def managedAccounts(self):
+            return ["DU_OTHER"]
+
+        def disconnect(self):
+            self.closed = True
+    monkeypatch.setenv("IB_PORT", "7497")
+    monkeypatch.setenv("IB_ACCOUNT", "DU_MINE")
+    fake = FakeIB()
+    with pytest.raises(AccountRefused):
+        IbkrPaperBroker(config, fake)
+    assert fake.closed
+
+
+# API
+
+@pytest.fixture
+def client(db, monkeypatch):
+    monkeypatch.setenv("SECRET_KEY", "k" * 40)
+    auth._failures.clear()
+    app.dependency_overrides[auth.get_db] = lambda: db
+    db.add(User(username="owner", password_hash=auth.hash_password("correct horse")))
+    db.commit()
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def log_in(client):
+    token = client.post("/auth/login", json={"username": "Owner", "password": "correct horse"}).json()["token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_every_route_needs_login(client):
+    for url in ("/dashboard", "/positions", "/orders", "/cycles", "/cycles/1", "/scanner", "/backtests",
+                "/strategy"):
+        assert client.get(url).status_code == 401
+        assert client.get(url, headers={"Authorization": "Bearer nonsense"}).status_code == 401
+    assert client.post("/halt", json={"halted": True}).status_code == 401
+    assert client.post("/cycles").status_code == 401
+
+
+def test_login_is_throttled(client):
+    codes = [client.post("/auth/login", json={"username": "owner", "password": "x"}).status_code for _ in range(6)]
+    assert codes == [401] * 5 + [429]
+
+
+def test_pages_work_empty_and_after_a_cycle(client, db, config, market):
+    headers = log_in(client)
+    pages = ("/dashboard", "/positions", "/orders", "/cycles", "/scanner", "/backtests", "/strategy")
+    assert all(client.get(p, headers=headers).status_code == 200 for p in pages)
+    cycle = service.run_cycle(db, "manual", market, SimulatorBroker(config))
+    assert all(client.get(p, headers=headers).status_code == 200 for p in pages)
+    assert client.get(f"/cycles/{cycle.id}", headers=headers).json()["reports"]
+    assert client.get("/dashboard", headers=headers).json()["open_positions"] == cycle.summary["opened"]
+    assert len(client.get("/scanner", headers=headers).json()["symbols"]) == len(config["universe"])
+
+
+def test_halt_stops_entries(client, db, config, market):
+    assert client.post("/halt", json={"halted": True}, headers=log_in(client)).json() == {"halted": True}
+    assert service.run_cycle(db, "manual", market, SimulatorBroker(config)).summary["opened"] == 0
+
+
+def test_forged_addresses_do_not_bypass_the_throttle(db, client, monkeypatch):
+    monkeypatch.setattr(auth, "MAX_FAILURES_ANY_ADDRESS", 7)
+    codes = [TestClient(app, client=(f"10.0.0.{i}", 1)).post(
+        "/auth/login", json={"username": "owner", "password": "x"}).status_code for i in range(8)]
+    assert codes == [401] * 7 + [429]
+
+
+def test_there_is_only_ever_one_login(db, monkeypatch):
+    from argparse import Namespace
+    from contextlib import nullcontext
+
+    from nalpha import cli
+    monkeypatch.setattr(cli, "session", lambda: nullcontext(db))
+    monkeypatch.setattr(cli.getpass, "getpass", lambda _: "nine-char")
+    cli.set_login(Namespace(email="First@example.com"))
+    cli.set_login(Namespace(email="Second@example.com"))
+    assert [u.username for u in db.query(User)] == ["second@example.com"]

@@ -1,0 +1,24 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# Course material is copyrighted: local only, never published
+docs/Options/
+docs/סווינג/
+*.docx
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.sqlite3
+backend/.cache/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo

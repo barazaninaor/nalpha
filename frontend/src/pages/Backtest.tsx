@@ -1,0 +1,57 @@
+import { useState } from 'react'
+import { useApi } from '../api'
+import { EquityChart } from '../components/EquityChart'
+import { PerformanceTables } from '../components/PerformanceTables'
+import { Card, Loading, Table, Title } from '../components/ui'
+import { percent, shortDate, signedPercent, tone } from '../format'
+import type { BacktestRun } from '../types'
+
+export const Backtest = () => {
+  const { data, error, slow } = useApi<BacktestRun[]>('/backtests')
+  const [chosen, setChosen] = useState<number | null>(null)
+  if (!data) return <Loading slow={slow} error={error} />
+  if (!data.length) return <><Title>Backtest</Title><Card><p className="muted">No backtest has been stored yet.</p></Card></>
+  const run = data.find((r) => r.id === chosen) ?? data[0]
+  const { results } = run
+  return (
+    <>
+      <Title note={`${shortDate(results.start)} to ${shortDate(results.end)}. The same agents that trade daily, replayed over history.`}>Backtest</Title>
+      <Card title="Read this first" className="notice">
+        <ul>{results.caveats.map((c) => <li key={c}>{c}</li>)}</ul>
+      </Card>
+      <Card title="Experiments">
+        <Table head={['Experiment', 'Trades', 'Win rate', 'Return', 'Per year', 'Worst drawdown', 'Sharpe', 'Profit factor', 'First half', 'Second half']}>
+          {data.map((r) => {
+            const m = r.results.metrics
+            const all = r.results.performance.overall
+            return (
+              <tr key={r.id} className={r.id === run.id ? 'selected' : ''}>
+                <th scope="row"><button className="link" onClick={() => setChosen(r.id)}>{r.name}</button></th>
+                <td>{all?.trades ?? 0}</td>
+                <td>{all ? percent(all.win_rate) : '–'}</td>
+                <td className={tone(m.total_return_pct)}>{signedPercent(m.total_return_pct)}</td>
+                <td>{signedPercent(m.cagr_pct)}</td>
+                <td>{percent(m.max_drawdown_pct)}</td>
+                <td>{m.sharpe}</td>
+                <td>{all?.profit_factor ?? '–'}</td>
+                <td>{signedPercent(r.results.first_half.total_return_pct)}</td>
+                <td>{signedPercent(r.results.second_half.total_return_pct)}</td>
+              </tr>
+            )
+          })}
+          <tr>
+            <th scope="row">Holding SPY</th><td>–</td><td>–</td>
+            <td className={tone(results.benchmark.total_return_pct)}>{signedPercent(results.benchmark.total_return_pct)}</td>
+            <td>{signedPercent(results.benchmark.cagr_pct)}</td><td>{percent(results.benchmark.max_drawdown_pct)}</td>
+            <td>{results.benchmark.sharpe}</td><td>–</td><td>–</td><td>–</td>
+          </tr>
+        </Table>
+      </Card>
+      <Card title={run.name}>
+        {results.halted_on && <p className="muted">Stopped opening trades on {shortDate(results.halted_on)}, when the 15% drawdown limit was reached.</p>}
+        <EquityChart data={results.curve} />
+      </Card>
+      <PerformanceTables data={results.performance} />
+    </>
+  )
+}

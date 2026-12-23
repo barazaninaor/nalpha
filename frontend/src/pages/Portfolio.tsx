@@ -1,0 +1,55 @@
+import { useApi } from '../api'
+import { PerformanceTables } from '../components/PerformanceTables'
+import { Badge, Card, Loading, Table, Title } from '../components/ui'
+import { label, money, percent, shortDate, signedMoney, tone } from '../format'
+import type { Leg, Performance, Position } from '../types'
+
+const legs = (items: Leg[]) =>
+  items.map((l) => `${l.quantity > 0 ? '+' : '−'}${Math.abs(l.quantity)} ${l.strike}${l.right}`).join('  ')
+
+export const Portfolio = () => {
+  const { data, error, slow } = useApi<{ open: Position[]; closed: Position[]; performance: Performance }>('/positions')
+  if (!data) return <Loading slow={slow} error={error} />
+  return (
+    <>
+      <Title>Portfolio</Title>
+      <Card title={`Open positions (${data.open.length})`}>
+        {data.open.length ? (
+          <Table head={['Symbol', 'Strategy', 'Legs', 'Contracts', 'Expires', 'Days left', 'Chance of profit', 'Max profit', 'Max loss', 'Result now']}>
+            {data.open.map((p) => (
+              <tr key={p.id}>
+                <th scope="row">{p.symbol}</th>
+                <td>{label(p.strategy)} {p.rolls > 0 && <Badge>rolled</Badge>}</td>
+                <td className="mono">{legs(p.legs)}</td>
+                <td>{p.contracts}</td>
+                <td>{shortDate(p.expiration)}</td>
+                <td>{p.days_left}</td>
+                <td>{percent(p.pop * 100, 0)}</td>
+                <td>{money(p.max_profit)}</td>
+                <td>{money(p.risk)}</td>
+                <td className={tone(p.pnl)}>{signedMoney(p.pnl)}</td>
+              </tr>
+            ))}
+          </Table>
+        ) : <p className="muted">No open positions. The system holds cash when no trade meets every rule.</p>}
+      </Card>
+      <PerformanceTables data={data.performance} />
+      <Card title={`Closed trades (${data.closed.length})`}>
+        {data.closed.length ? (
+          <Table head={['Symbol', 'Strategy', 'Opened', 'Closed', 'Reason', 'Result']}>
+            {data.closed.map((p) => (
+              <tr key={p.id}>
+                <th scope="row">{p.symbol}</th>
+                <td>{label(p.strategy)}</td>
+                <td>{shortDate(p.opened_on)}</td>
+                <td>{p.closed_on && shortDate(p.closed_on)}</td>
+                <td className="wide">{p.exit_reason}</td>
+                <td className={tone(p.pnl)}>{signedMoney(p.pnl)}</td>
+              </tr>
+            ))}
+          </Table>
+        ) : <p className="muted">No trade has been closed yet.</p>}
+      </Card>
+    </>
+  )
+}

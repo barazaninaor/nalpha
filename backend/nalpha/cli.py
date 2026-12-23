@@ -1,0 +1,117 @@
+"""Command line: python -m nalpha.cli <command>"""
+from __future__ import annotations
+
+import argparse
+import getpass
+import logging
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from datetime import date
+from typing import Any
+
+from sqlalchemy import delete, select
+
+from nalpha.config import strategy
+from nalpha.db import BacktestRun, IvHistory, User, create_tables, session
+
+
+def init_db(_: argparse.Namespace) -> None:
+    create_tables()
+    print("Tables are ready")
+
+
+def set_login(args: argparse.Namespace) -> None:
+    """The system has exactly one login. Running this again replaces it."""
+    from nalpha.api.auth import hash_password
+    password = getpass.getpass("Password (at least 9 characters): ")
+    if password != getpass.getpass("Repeat password: "):
+        sys.exit("The passwords do not match")
+    try:
+        hashed = hash_password(password)
+    except ValueError as error:
+        sys.exit(str(error))
+    with session() as db:
+        db.execute(delete(User))
+        db.add(User(username=args.email.strip().lower(), password_hash=hashed))
+        db.commit()
+    print("Saved. This is now the only login")
+
+
+def cycle(args: argparse.Namespace) -> None:
+    from nalpha.service import CycleBusy, run_cycle
+    with session() as db:
+        try:
+            done = run_cycle(db, args.trigger)
+        except CycleBusy as error:
+            sys.exit(str(error))
+    # GitHub Actions logs are public: print the state only, never holdings or amounts.
+    print(f"Cycle {done.id} finished. Market open: {done.market_open}")
+
+
+def backfill_iv(_: argparse.Namespace) -> None:
+    from nalpha.data.ibkr_data import fetch_iv_history
+    from nalpha.service import store_iv
+    values = fetch_iv_history(list(strategy()["universe"]))
+    with session() as db:
+        print(f"Added {store_iv(db, values, 'ibkr')} daily values")
+        db.commit()
+
+
+def _experiment(job: tuple[str, dict[str, Any], Any, Any, Any, date, date]) -> tuple[str, dict[str, Any]]:
+    from nalpha.backtest import run
+    name, config, bars, ivs, earnings, start, end = job
+    return name, run(config, bars, ivs, earnings, start, end)
+
+
+def backtest(args: argparse.Namespace) -> None:
+    import yfinance as yf
+
+    from nalpha.backtest import experiments
+    from nalpha.data.yahoo import download_bars
+    config = strategy()
+    universe = config["universe"]
+    ivs: dict[str, dict[date, float]] = {}
+    with session() as db:
+        for symbol, day, iv in db.execute(select(IvHistory.symbol, IvHistory.day, IvHistory.iv)):
+            ivs.setdefault(symbol, {})[day] = iv
+    bars = download_bars(list(universe), "7y", date.today())
+    earnings = {}
+    for symbol in (s for s, info in universe.items() if info["kind"] == "stock"):
+        dates = yf.Ticker(symbol).get_earnings_dates(limit=28)
+        earnings[symbol] = sorted({d.date() for d in dates.index}) if dates is not None else []
+    variants = experiments(config)
+    jobs = [(name, variant, bars, ivs, earnings, args.start, args.end) for name, variant in variants.items()]
+    with ProcessPoolExecutor(args.workers) as pool, session() as db:
+        for name, results in pool.map(_experiment, jobs):
+            db.execute(delete(BacktestRun).where(BacktestRun.name == name))
+            db.add(BacktestRun(name=name, config=variants[name], results=results))
+            db.commit()
+            m = results["metrics"]
+            print(f"{name:28} return {m['total_return_pct']:7}%  drawdown {m['max_drawdown_pct']:5}%")
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
+    logging.getLogger("yfinance").setLevel(logging.CRITICAL)
+    parser = argparse.ArgumentParser(prog="nalpha")
+    commands = parser.add_subparsers(required=True)
+    commands.add_parser("init-db", help="create missing tables").set_defaults(run=init_db)
+    user = commands.add_parser("set-login", help="set the one login, replacing any previous one")
+    user.add_argument("email")
+    user.set_defaults(run=set_login)
+    one = commands.add_parser("cycle", help="run one trading cycle")
+    one.add_argument("--trigger", default="manual", choices=["manual", "schedule"])
+    one.set_defaults(run=cycle)
+    fill = commands.add_parser("backfill-iv", help="load 5 years of IV from TWS (read-only)")
+    fill.set_defaults(run=backfill_iv)
+    test = commands.add_parser("backtest", help="run every experiment and store the results")
+    test.add_argument("--start", type=date.fromisoformat, default=date(2023, 1, 3))
+    test.add_argument("--end", type=date.fromisoformat, default=date.today())
+    test.add_argument("--workers", type=int, default=4)
+    test.set_defaults(run=backtest)
+    args = parser.parse_args()
+    args.run(args)
+
+
+if __name__ == "__main__":
+    main()

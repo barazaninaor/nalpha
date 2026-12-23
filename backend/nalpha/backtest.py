@@ -1,0 +1,102 @@
+"""Backtest: replays history through the same Portfolio Manager that trades live."""
+from __future__ import annotations
+
+import copy
+from datetime import date
+from typing import Any
+
+import numpy as np
+
+from nalpha.agents import performance
+from nalpha.agents.portfolio_manager import PortfolioManager
+from nalpha.broker.simulator import SimulatorBroker
+from nalpha.data.market import Bars
+from nalpha.data.synthetic import SyntheticMarket
+from nalpha.domain import Portfolio, Position
+
+CAVEATS = [
+    "Prices and implied volatility are real. Option quotes are modelled, with an assumed skew and spread.",
+    "The symbols were chosen today, which flatters the past, above all for single stocks.",
+    "After a 15% drawdown the system stops opening trades, and here nobody is present to resume it.",
+    "Cash earns no interest, and the S&P 500 comparison includes dividends.",
+]
+
+
+def curve_metrics(values: np.ndarray, days: list[date]) -> dict[str, float]:
+    returns = np.diff(values) / values[:-1]
+    years = max((days[-1] - days[0]).days / 365.25, 0.01)
+    peak = np.maximum.accumulate(values)
+    deviation = returns.std()
+    return {
+        "total_return_pct": round(float(values[-1] / values[0] - 1) * 100, 2),
+        "cagr_pct": round(float((max(values[-1], 1) / values[0]) ** (1 / years) - 1) * 100, 2),
+        "max_drawdown_pct": round(float((1 - values / peak).max()) * 100, 2),
+        "volatility_pct": round(float(deviation * np.sqrt(252)) * 100, 2),
+        "sharpe": round(float(returns.mean() / deviation * np.sqrt(252)), 2) if deviation > 0 else 0.0,
+    }
+
+
+def run(config: dict[str, Any], bars: dict[str, Bars], ivs: dict[str, dict[date, float]],
+        earnings: dict[str, list[date]], start: date, end: date) -> dict[str, Any]:
+    config = copy.deepcopy(config)
+    market = SyntheticMarket(bars, ivs, earnings, config["pricing"]["risk_free_rate"], config["backtest_model"])
+    manager = PortfolioManager(config, SimulatorBroker(config))
+    cash = float(config["execution"]["starting_cash"])
+    portfolio = Portfolio(cash, cash)
+    benchmark = bars[config["benchmark"]]
+    days = [d for d in benchmark.days if start <= d <= end and d in ivs[config["benchmark"]]]
+    trades: list[Position] = []
+    equity, market_curve, risk_used = [], [], []
+    for day in days:
+        market.set_day(day)
+        result = manager.run(market, portfolio)
+        trades += [o.position for o in result.orders if o.kind == "open" and o.status == "filled"]
+        equity.append(portfolio.equity)
+        risk_used.append(portfolio.risk / portfolio.equity * 100)
+        market_curve.append(market.spot(config["benchmark"]))
+    values = np.array(equity)
+    halted = 1 - values / np.maximum.accumulate(values) >= config["risk"]["max_drawdown_pct"] / 100
+    spy = np.array(market_curve, dtype=float)
+    half = len(days) // 2
+    step = max(1, len(days) // 400)
+    keep = sorted({*range(0, len(days), step), len(days) - 1})
+    return {
+        "start": days[0].isoformat(), "end": days[-1].isoformat(),
+        "metrics": curve_metrics(values, days),
+        "benchmark": curve_metrics(spy, days),
+        "first_half": curve_metrics(values[:half], days[:half]),
+        "second_half": curve_metrics(values[half:], days[half:]),
+        "halted_on": days[int(np.argmax(halted))].isoformat() if halted.any() else None,
+        "average_risk_pct": round(float(np.mean(risk_used)), 1),
+        "open_at_end": len(portfolio.positions),
+        "performance": performance.review(trades),
+        "curve": [{"day": days[i].isoformat(), "nalpha": round(float(values[i] / values[0] - 1) * 100, 2),
+                   "spy": round(float(spy[i] / spy[0] - 1) * 100, 2)} for i in keep],
+        "caveats": CAVEATS,
+    }
+
+
+SINGLES = ("short_put_spread", "short_call_spread", "iron_condor", "iron_butterfly", "call_debit_spread",
+           "put_debit_spread", "calendar")
+
+
+def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Named variants. Each answers one question about the method; none was tuned on results."""
+    def variant(**strategist: Any) -> dict[str, Any]:
+        changed = copy.deepcopy(config)
+        changed["strategist"].update(strategist)
+        return changed
+
+    etfs = copy.deepcopy(config)
+    etfs["universe"] = {s: i for s, i in config["universe"].items() if i["kind"] == "etf"}
+    neutral = copy.deepcopy(config)
+    neutral["analyst"].update(bullish_at=1000, bearish_at=-1000)
+    result = {
+        "Full system": config,
+        "Full system, ETFs only": etfs,
+        "No direction forecast": neutral,
+        "Iron condor, any IV rank": variant(force_strategy="iron_condor"),
+    }
+    for name in SINGLES:
+        result[f"Only {name.replace('_', ' ')}"] = variant(only_strategies=[name])
+    return result
