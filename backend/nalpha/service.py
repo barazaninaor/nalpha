@@ -23,6 +23,7 @@ from nalpha.db import (
     Cycle,
     EquitySnapshot,
     IvHistory,
+    OptionPrices,
     OrderRow,
     PositionLeg,
     PositionRow,
@@ -34,6 +35,8 @@ from nalpha.quant import black_scholes as bs
 
 log = logging.getLogger(__name__)
 STALE_AFTER = timedelta(minutes=30)
+RECORDED_DAYS = (1, 7, 14, 30, 45)   # the listed expiration nearest to each is saved
+RECORDED_RANGE = (0.85, 1.05)         # strikes as a share of the price
 FIELDS = ("symbol", "group", "strategy", "direction", "contracts", "opened_on", "open_cash", "max_profit",
           "max_loss", "pop", "entry_spot", "entry_iv", "entry_iv_rank", "beta", "score", "commissions", "rolls",
           "mark", "spot", "status", "closed_on", "exit_reason", "realized_pnl")
@@ -168,6 +171,25 @@ def save(db: Session, cycle: Cycle, portfolio: Portfolio, result: CycleResult, m
     db.commit()
 
 
+def store_option_prices(db: Session, symbol: str, market: Market) -> int:
+    """Keep the latest real quotes of the day. Returns the number of expirations saved."""
+    upcoming = [e for e in market.expirations(symbol) if e > market.today]
+    spot = market.spot(symbol)
+    if not market.is_open or not upcoming or not spot:
+        return 0
+    chosen = {min(upcoming, key=lambda e: abs((e - market.today).days - days)) for days in RECORDED_DAYS}
+    saved = 0
+    for expiration in sorted(chosen):
+        quotes = [[q.right, q.strike, q.bid, q.ask, round(q.iv, 4)] for q in market.quotes(symbol, expiration)
+                  if RECORDED_RANGE[0] <= q.strike / spot <= RECORDED_RANGE[1]]
+        if quotes:
+            db.merge(OptionPrices(symbol=symbol, day=market.today, expiration=expiration, taken_at=utcnow(),
+                                  spot=spot, quotes=quotes))
+            saved += 1
+    db.commit()
+    return saved
+
+
 def run_cycle(db: Session, trigger: str, market: Market | None = None, broker: Broker | None = None) -> Cycle:
     config = strategy()
     broker = broker or make_broker(config)
@@ -187,4 +209,9 @@ def run_cycle(db: Session, trigger: str, market: Market | None = None, broker: B
                    .values(status="failed", error=type(error).__name__, finished_at=utcnow()))
         db.commit()
         raise
+    try:
+        store_option_prices(db, config["benchmark"], market)
+    except Exception as error:  # research data must never fail a trading run
+        db.rollback()
+        log.warning("Option prices were not saved (%s)", type(error).__name__)
     return cycle

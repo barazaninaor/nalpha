@@ -1,13 +1,13 @@
 # Database design
 
-PostgreSQL on Neon, in a project used only by Nalpha. Ten tables.
+PostgreSQL on Neon, in a project used only by Nalpha. Eleven tables.
 
 ## What deliberately has no table
 
 | Data | Why not |
 |---|---|
 | Daily price bars | Re-downloaded in one request per cycle. Storing them means maintaining split and dividend adjustments |
-| Option chains | Large, stale within minutes. The quotes a trade used are stored with its order |
+| Option chains of the whole universe | Large, stale within minutes. Only SPY is kept, see `option_prices`. The quotes a trade used are stored with its order |
 | The symbol universe and all thresholds | Configuration, versioned in git (`strategy.yaml`) |
 | One table per agent | Agents share one report shape, so they share one table |
 | Portfolio totals and win rates | Calculated from positions and snapshots, so they cannot drift |
@@ -19,6 +19,7 @@ PostgreSQL on Neon, in a project used only by Nalpha. Ten tables.
 | `users` | a person who can log in | Authentication |
 | `system_state` | the single control row | Manual halt, starting capital, cash |
 | `iv_history` | implied volatility for a symbol on a day | IV Rank needs a year of it, and it cannot be re-downloaded for free |
+| `option_prices` | real SPY quotes for one expiration on a day | Shows what the market really pays, against the modelled backtest. Free history does not exist. About 15 MB a year |
 | `cycles` | one run of the engine | Audit trail, and a lock against two runs at once |
 | `agent_reports` | one agent's verdict on one subject in a cycle | Explains every decision |
 | `positions` | one options trade from open to close | The portfolio |
@@ -34,6 +35,7 @@ cycles 1──* orders *──1 positions 1──* position_legs
 
 ## Rules
 
+- `option_prices` is overwritten by each run, so the last run of the day stays. It covers expirations nearest to 1, 7, 14, 30 and 45 days.
 - `iv_history` is keyed by (`symbol`, `day`) and `equity_snapshots` by `day`: re-running a day updates rather than duplicates.
 - A partial unique index allows only one `cycles` row with status `running`.
 - Agent details are JSONB because each agent measures different things. Anything filtered or summed is a real column.

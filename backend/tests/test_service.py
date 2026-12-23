@@ -11,7 +11,17 @@ from nalpha.api import auth
 from nalpha.api.main import app
 from nalpha.broker.ibkr import AccountRefused, IbkrPaperBroker, check_account
 from nalpha.broker.simulator import SimulatorBroker
-from nalpha.db import AgentReport, Base, Cycle, EquitySnapshot, IvHistory, OrderRow, PositionRow, User
+from nalpha.db import (
+    AgentReport,
+    Base,
+    Cycle,
+    EquitySnapshot,
+    IvHistory,
+    OptionPrices,
+    OrderRow,
+    PositionRow,
+    User,
+)
 from tests.conftest import wave
 
 
@@ -70,6 +80,30 @@ def test_broker_iv_is_not_overwritten(db):
     assert service.store_iv(db, {"SPY": {day: 0.2}}, "ibkr") == 1
     assert service.store_iv(db, {"SPY": {day: 0.9}}, "chain") == 0
     assert db.get(IvHistory, ("SPY", day)).iv == 0.2
+
+
+def test_real_option_prices_are_kept_once_a_day(db, config, market):
+    for _ in range(2):
+        service.run_cycle(db, "manual", market, SimulatorBroker(config))
+    rows = db.query(OptionPrices).all()
+    assert rows and len(rows) == len({r.expiration for r in rows}) <= len(service.RECORDED_DAYS)
+    for row in rows:
+        assert row.symbol == "SPY" and row.day == market.today < row.expiration
+        for right, strike, bid, ask, iv in row.quotes:
+            assert right in "CP" and 0 < bid <= ask and iv > 0 and 0.85 <= strike / row.spot <= 1.05
+
+
+def test_closed_market_saves_no_option_prices(db, market):
+    market.is_open = False
+    assert service.store_option_prices(db, "SPY", market) == 0
+    assert db.query(OptionPrices).count() == 0
+
+
+def test_failing_to_save_prices_does_not_fail_the_cycle(db, config, market, monkeypatch):
+    def broken(*args):
+        raise ConnectionError
+    monkeypatch.setattr(service, "store_option_prices", broken)
+    assert service.run_cycle(db, "manual", market, SimulatorBroker(config)).status == "done"
 
 
 # IBKR locks

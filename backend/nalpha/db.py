@@ -65,6 +65,17 @@ class IvHistory(Base):
     source: Mapped[str] = mapped_column(String(12))  # ibkr or chain
 
 
+class OptionPrices(Base):
+    """Real quotes of one expiration at the last run of a day, for checking the backtest's modelled prices."""
+    __tablename__ = "option_prices"
+    symbol: Mapped[str] = mapped_column(String(12), primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    expiration: Mapped[date] = mapped_column(Date, primary_key=True)
+    taken_at: Mapped[datetime]
+    spot: Mapped[float] = mapped_column(Price)
+    quotes: Mapped[list[Any]]  # [right, strike, bid, ask, iv]
+
+
 class Cycle(Base):
     __tablename__ = "cycles"
     __table_args__ = (Index("one_running_cycle", "status", unique=True,
