@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -223,3 +223,18 @@ def test_schedule_follows_new_york_hours_in_both_seasons():
     assert trading_hours(datetime(2026, 12, 23, 20, 37, tzinfo=UTC))     # 15:37 in winter
     assert not trading_hours(datetime(2026, 7, 1, 20, 7, tzinfo=UTC))    # 16:07 in summer
     assert not trading_hours(datetime(2026, 12, 26, 16, 0, tzinfo=UTC))  # Saturday
+
+
+def test_scheduled_runs_keep_half_an_hour_apart_but_retry_after_a_failure(db):
+    from nalpha.cli import ran_recently
+    now = datetime(2026, 12, 28, 15, 33, tzinfo=UTC)
+    assert not ran_recently(db, now)
+    db.add(Cycle(day=now.date(), status="failed", trigger="schedule", broker="simulator",
+                 started_at=now - timedelta(minutes=10), summary={}))
+    db.commit()
+    assert not ran_recently(db, now)
+    db.add(Cycle(day=now.date(), status="done", trigger="schedule", broker="simulator",
+                 started_at=now - timedelta(minutes=20), summary={}))
+    db.commit()
+    assert ran_recently(db, now)
+    assert not ran_recently(db, now + timedelta(minutes=10))

@@ -6,14 +6,17 @@ import getpass
 import logging
 import sys
 from concurrent.futures import ProcessPoolExecutor
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
 
 from nalpha.config import strategy
-from nalpha.db import BacktestRun, IvHistory, User, create_tables, session
+from nalpha.db import BacktestRun, Cycle, IvHistory, User, create_tables, session
+
+RUN_EVERY = timedelta(minutes=25)  # GitHub asks every 10 minutes, so this gives a run about every 30
 
 
 def init_db(_: argparse.Namespace) -> None:
@@ -67,12 +70,21 @@ def trading_hours(now: datetime) -> bool:
     return local.weekday() < 5 and time(9, 35) <= local.time() < time(16)
 
 
+def ran_recently(db: Session, now: datetime) -> bool:
+    """A failed run does not count, so the next start tries again."""
+    return db.scalar(select(Cycle.id).where(Cycle.status == "done", Cycle.started_at > now - RUN_EVERY)
+                     .limit(1)) is not None
+
+
 def cycle(args: argparse.Namespace) -> None:
     if args.trigger == "schedule" and not trading_hours(datetime.now(UTC)):
         print("Outside New York trading hours, nothing to do")
         return
     from nalpha.service import CycleBusy, run_cycle
     with session() as db:
+        if args.trigger == "schedule" and ran_recently(db, datetime.now(UTC)):
+            print("The last run was less than 25 minutes ago, nothing to do")
+            return
         try:
             done = run_cycle(db, args.trigger)
         except CycleBusy as error:

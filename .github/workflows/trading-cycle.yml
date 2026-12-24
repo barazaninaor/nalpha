@@ -1,9 +1,10 @@
-# Trading runs, every 30 minutes in market hours. Logs are public, so the command prints no holdings or amounts.
+# Trading runs, every 30 minutes in market hours. GitHub often delays or skips a scheduled start, so it is
+# asked every 10 minutes, and the command does nothing if the last run was recent. Logs are public, so the command prints no holdings or amounts.
 name: Trading cycle
 on:
   schedule:
-    # 09:37 to 15:37 New York in both seasons. The command itself skips runs outside market hours.
-    - cron: '7,37 13-20 * * 1-5'
+    # Covers New York market hours in both seasons. The command itself skips runs outside them.
+    - cron: '3,13,23,33,43,53 13-20 * * 1-5'
   workflow_dispatch:
 permissions:
   contents: read
