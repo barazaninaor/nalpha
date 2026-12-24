@@ -4,7 +4,7 @@
 |---|---|---|
 | Site | GitHub Pages, on every push to `main` | Free |
 | API | Render, from `render.yaml` | Free. Sleeps when idle, so the first request can take a minute |
-| Trading runs | GitHub Actions, every 30 minutes in New York market hours | Free for public repositories. GitHub may delay or skip a start, so it is asked every 10 minutes and extra starts do nothing |
+| Trading runs | GitHub Actions, every 30 minutes in New York market hours | Free for public repositories. GitHub may delay or skip a start, so it is asked every 10 minutes, and the web server on Render also starts runs while it is awake. Whichever comes first runs, the other skips |
 | Database | Neon PostgreSQL | Free |
 
 ## One-time setup

@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 import logging
+import os
+import threading
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import date
 from typing import Any
 
@@ -14,6 +18,7 @@ from sqlalchemy.orm import Session, selectinload
 from nalpha.agents import performance
 from nalpha.agents.position_manager import PositionManager
 from nalpha.api.auth import current_user, get_db, login
+from nalpha.api.clock import keep_time
 from nalpha.config import cors_origins, strategy
 from nalpha.db import AgentReport, BacktestRun, Cycle, EquitySnapshot, OrderRow, PositionRow, session, utcnow
 from nalpha.domain import CREDIT, MULTIPLIER
@@ -27,7 +32,19 @@ from nalpha.service import (
 )
 
 log = logging.getLogger(__name__)
-app = FastAPI(title="Nalpha API", docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    """Only Render sets this address, so a local server never starts trading runs by itself."""
+    stop = threading.Event()
+    if address := os.getenv("RENDER_EXTERNAL_URL"):
+        threading.Thread(target=keep_time, args=(address, stop), name="clock", daemon=True).start()
+    yield
+    stop.set()
+
+
+app = FastAPI(title="Nalpha API", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins(), allow_methods=["GET", "POST"],
                    allow_headers=["Authorization", "Content-Type"])
 
@@ -43,7 +60,8 @@ class Halt(BaseModel):
 
 @app.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok"}
+    running = any(t.name == "clock" for t in threading.enumerate())
+    return {"status": "ok", "clock": "on" if running else "off"}
 
 
 @app.post("/auth/login")

@@ -1,3 +1,4 @@
+import threading
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -238,3 +239,27 @@ def test_scheduled_runs_keep_half_an_hour_apart_but_retry_after_a_failure(db):
     db.commit()
     assert ran_recently(db, now)
     assert not ran_recently(db, now + timedelta(minutes=10))
+
+
+def test_the_web_server_clock_runs_only_when_needed(db, monkeypatch):
+    from contextlib import nullcontext
+
+    from nalpha.api import clock
+    visits, runs, release = [], [], threading.Event()
+    monkeypatch.setattr(clock.urllib.request, "urlopen",
+                        lambda url, timeout: visits.append(url) or nullcontext(type("Reply", (), {"read": bytes})))
+    monkeypatch.setattr(clock, "run_once", lambda: runs.append(1) or release.wait(5))
+    monkeypatch.setattr(clock, "session", lambda: nullcontext(db))
+    assert not clock.tick("https://x", datetime(2026, 12, 26, 16, 0, tzinfo=UTC))  # Saturday: may sleep
+    assert not visits
+    assert not clock.tick("https://x", datetime(2026, 12, 28, 13, 30, tzinfo=UTC))  # 8:30: awake, not trading
+    assert visits == ["https://x/health"] and not runs
+    now = datetime(2026, 12, 28, 15, 0, tzinfo=UTC)
+    assert clock.tick("https://x", now) and len(runs) == 1
+    assert not clock.tick("https://x", now + timedelta(minutes=10))  # still running: visit only
+    assert len(visits) == 3 and len(runs) == 1
+    release.set()
+    db.add(Cycle(day=now.date(), status="done", trigger="schedule", broker="simulator",
+                 started_at=now, summary={}))
+    db.commit()
+    assert not clock.tick("https://x", now + timedelta(minutes=20)) and len(runs) == 1

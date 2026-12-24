@@ -3,8 +3,8 @@
 name: Trading cycle
 on:
   schedule:
-    # Covers New York market hours in both seasons. The command itself skips runs outside them.
-    - cron: '3,13,23,33,43,53 13-20 * * 1-5'
+    # From before the open to the close in both seasons. The command itself skips runs outside market hours.
+    - cron: '3,13,23,33,43,53 12-20 * * 1-5'
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,6 +19,9 @@ jobs:
       EXECUTION_BROKER: simulator
     defaults: {run: {working-directory: backend}}
     steps:
+      - name: Wake the web server, which also starts runs while it is awake
+        run: curl -s -m 90 https://nalpha-api.onrender.com/health || true
+        working-directory: .
       - name: Check that the database secret exists
         id: ready
         run: |

@@ -35,7 +35,7 @@ No system earns money in every market state, and this document does not promise 
 | AI **[decided]** | Deterministic agents. No language model in any decision |
 | Stack **[decided]** | React + TypeScript + Vite; Python + FastAPI; PostgreSQL (Neon) |
 | Hosting **[decided]** | GitHub Pages (site), Render free plan (API) |
-| Scheduler | GitHub Actions. Render's free plan sleeps when idle, so it cannot run a reliable schedule |
+| Scheduler | Two free starters: GitHub Actions, and a clock inside the Render web server while it is awake. Neither is guaranteed, so each covers for the other |
 | Universe **[proposed]** | About 35 highly liquid US ETFs and large caps, spread over uncorrelated groups |
 | Starting capital **[proposed]** | $100,000 virtual |
 
