@@ -31,7 +31,7 @@ export const Strategy = () => {
         <p>On top of it, only selling premium, on both sides. A bull put earns if the price rises, stands still or falls a little. A bear call earns if it falls, stands still or rises a little.</p>
         <p>A bear call also needs the market and the symbol to be below their 200-day averages. Without this rule bear calls lost money in the backtest.</p>
         <p>The short strike sits near 16 delta, about one expected move away, and the protection is far below or above it, so costs take a smaller share of the premium.</p>
-        <p>Every trade has a profit target and a stop loss. The system checks them on each run, about every 30 minutes in market hours. They are not orders waiting at a broker.</p>
+        <p>A trade starts about 25 days before expiration and is held until 5 days before it. A stop loss closes it earlier if half of the maximum loss is reached. There is no early profit taking, because that lowered the result in every backtest. The stop is checked on each run, about every 30 minutes in market hours. It is not an order waiting at a broker.</p>
       </Card>
       <Card title={`Universe (${Object.keys(data.universe).length} symbols)`}>
         <p className="mono">{Object.keys(data.universe).join('  ')}</p>

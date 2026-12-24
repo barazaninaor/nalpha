@@ -44,9 +44,11 @@ class PositionManager:
         position.mark = sum(leg.quantity * q.mid for leg, q in zip(position.legs, quotes, strict=True))
         return quotes
 
-    def target(self, position: Position) -> float:
+    def target(self, position: Position) -> float | None:
+        """Profit per share that closes the trade. None means it is held until another rule closes it."""
         base = position.max_loss if position.strategy == "calendar" else position.max_profit
-        return base * self.config["take_profit"][position.strategy]
+        share = self.config["take_profit"][position.strategy]
+        return base * share if share else None
 
     def stop(self, position: Position) -> float | None:
         """Loss per share, positive, that closes the trade. None means no stop."""
@@ -63,7 +65,8 @@ class PositionManager:
             return Action("hold", "A leg has no quote: valued by model, not traded", [], [])
 
         profit = position.open_cash + net_cash(quotes, closing, self.slippage)
-        if profit >= self.target(position):
+        target = self.target(position)
+        if target is not None and profit >= target:
             return Action("close", f"Profit target reached ({profit / position.max_profit:.0%} of maximum)",
                           quotes, closing)
         # Judged at the mid price: a wide bid-ask spread is not a loss.
@@ -90,8 +93,8 @@ class PositionManager:
                 and position.rolls < self.config["max_rolls"]:
             if roll := self.roll(market, position, quotes):
                 return roll
-        return Action("hold", f"{profit / self.target(position):.0%} of the way to target, {days_left} days left",
-                      quotes, [])
+        progress = f"{profit / position.max_profit:.0%} of the maximum profit"
+        return Action("hold", f"{progress}, {days_left} days left", quotes, [])
 
     def roll(self, market: Market, position: Position, quotes: list[Quote]) -> Action | None:
         """Move the untested side closer for a net credit. The losing side is never moved."""

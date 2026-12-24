@@ -70,7 +70,7 @@ Covered calls were tested as an alternative on real funds. Since 2016, those wri
 
 | Strategy | Days to expiration | Strikes | Take profit |
 |---|---|---|---|
-| Short put / call spread | 30–60, target 45 | Short leg near 16 delta, wings one expected move wide | 50% of credit |
+| Short put / call spread | 18–38, target 25 | Short leg near 16 delta, wings one expected move wide | **[owner]** None. Held until 5 days before expiration, with a stop at 50% of the maximum loss |
 | Iron condor | 30–60, target 45 | Short legs near 15 delta | 50% of credit |
 | Iron butterfly | 30–60, target 45 | Short legs at the money | 25% of credit |
 | Call / put debit spread | 60–90, target 70 | Long near 55 delta, short near 30 | 50% of max profit |

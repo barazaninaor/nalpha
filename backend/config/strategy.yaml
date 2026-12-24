@@ -206,7 +206,7 @@ strategist:
   iv_rank_calendar_max: 30      # PROPOSED
   min_iv_hv_ratio: 1.0          # OA edge: implied overstates realised volatility
   dte:                          # OA: sellers 30-60, buyers 60-90
-    credit: {min: 30, target: 45, max: 60}
+    credit: {min: 18, target: 25, max: 38}   # OWNER: shorter than OA
     debit: {min: 60, target: 70, max: 90}
     calendar_front: {min: 28, target: 35, max: 45}
     calendar_gap: {min: 21, target: 30, max: 45}
@@ -226,8 +226,8 @@ strategist:
 
 management:
   take_profit:                  # OA
-    short_put_spread: 0.50
-    short_call_spread: 0.50
+    short_put_spread: null      # OWNER: OA takes 50%. Holding on did better in every backtest. null = off
+    short_call_spread: null
     iron_condor: 0.50
     iron_butterfly: 0.25
     call_debit_spread: 0.50
@@ -235,7 +235,7 @@ management:
     calendar: 0.25
   stop_loss: 0.50               # OWNER: close at this share of the maximum loss. OA uses no stops
   exit_short_delta: null        # tested: close when the sold option reaches this delta. null = off
-  exit_dte: 15                  # OA: enter near 45 days, leave near 15
+  exit_dte: 5                   # OWNER: enter near 25 days, leave near 5. OA: 45 and 15
   roll_tested_delta: 0.30       # OA
   roll_min_dte: 21              # PROPOSED
   max_rolls: 1                  # PROPOSED

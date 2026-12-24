@@ -3,7 +3,7 @@ export type Leg = { right: 'C' | 'P'; strike: number; expiration: string; quanti
 export type Position = {
   id: number; symbol: string; group: string; strategy: string; side: 'long' | 'short'; direction: string; status: string
   contracts: number; opened_on: string; closed_on: string | null; expiration: string; days_left: number | null
-  open_cash: number; mark: number; risk: number; max_profit: number; take_profit: number; stop_loss: number | null; pop: number; entry_spot: number; spot: number
+  open_cash: number; mark: number; risk: number; max_profit: number; take_profit: number | null; stop_loss: number | null; pop: number; entry_spot: number; spot: number
   iv_rank: number; score: number; rolls: number; exit_reason: string | null; pnl: number; legs: Leg[]
 }
 

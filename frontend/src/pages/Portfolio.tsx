@@ -35,7 +35,7 @@ export const Portfolio = () => {
                 <td>{percent(p.pop * 100, 0)}</td>
                 <td>{money(p.max_profit)}</td>
                 <td>{money(p.risk)}</td>
-                <td className="up">{signedMoney(p.take_profit)}</td>
+                <td className="up">{p.take_profit === null ? 'None' : signedMoney(p.take_profit)}</td>
                 <td className="down">{p.stop_loss === null ? 'None' : signedMoney(-p.stop_loss)}</td>
                 <td className={tone(p.pnl)}>{signedMoney(p.pnl)}</td>
               </tr>

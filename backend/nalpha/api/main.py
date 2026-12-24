@@ -57,7 +57,7 @@ api = APIRouter(dependencies=[Depends(current_user)])
 def position_json(row: PositionRow) -> dict[str, Any]:
     p = to_position(row)
     manager, size = PositionManager(strategy()), MULTIPLIER * p.contracts
-    stop = manager.stop(p)
+    stop, target = manager.stop(p), manager.target(p)
     days_left = (p.expiration - utcnow().date()).days if p.status == "open" else None
     return {
         "id": p.id, "symbol": p.symbol, "group": p.group, "strategy": p.strategy,
@@ -65,7 +65,8 @@ def position_json(row: PositionRow) -> dict[str, Any]:
         "status": p.status, "contracts": p.contracts, "opened_on": p.opened_on, "closed_on": p.closed_on,
         "expiration": p.expiration, "days_left": days_left, "open_cash": p.open_cash, "mark": p.mark,
         "risk": round(p.risk, 2), "max_profit": round(p.max_profit * 100 * p.contracts, 2), "pop": p.pop,
-        "take_profit": round(manager.target(p) * size, 2), "stop_loss": round(stop * size, 2) if stop else None,
+        "take_profit": round(target * size, 2) if target else None,
+        "stop_loss": round(stop * size, 2) if stop else None,
         "entry_spot": p.entry_spot, "spot": p.spot, "iv_rank": p.entry_iv_rank, "score": p.score,
         "rolls": p.rolls, "exit_reason": p.exit_reason,
         "pnl": round(p.realized_pnl if p.realized_pnl is not None else p.unrealized_pnl, 2),

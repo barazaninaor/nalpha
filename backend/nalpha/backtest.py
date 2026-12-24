@@ -112,9 +112,18 @@ def without_base(config: dict[str, Any]) -> dict[str, Any]:
     return changed
 
 
+def longer_trades(config: dict[str, Any]) -> dict[str, Any]:
+    """The timing before 25 December 2026: enter near 45 days, leave near 15, take half of the profit."""
+    changed = copy.deepcopy(config)
+    changed["strategist"]["dte"]["credit"] = {"min": 30, "target": 45, "max": 60}
+    changed["management"].update(exit_dte=15, stop_loss=0.5, exit_short_delta=None)
+    changed["management"]["take_profit"].update(short_put_spread=0.5, short_call_spread=0.5)
+    return changed
+
+
 def first_method(config: dict[str, Any]) -> dict[str, Any]:
     """The method before December 2026: every structure, closer strikes, narrow wings, 37 symbols."""
-    changed = without_base(config)
+    changed = longer_trades(without_base(config))
     changed["strategist"].update(only_strategies=None, bear_call_needs=None, buy_premium=True,
                                  wing_expected_move=0.35,
                                  iv_rank_aggressive=70,
@@ -127,7 +136,8 @@ def first_method(config: dict[str, Any]) -> dict[str, Any]:
 
 def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Named variants, one question each. All but the current and wide ones start from the first method."""
-    current, premium, config = config, without_base(config), first_method(config)
+    current, longer, config = config, longer_trades(config), first_method(config)
+    premium = without_base(longer)
 
     def variant(**strategist: Any) -> dict[str, Any]:
         changed = copy.deepcopy(config)
@@ -144,6 +154,8 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
     no_stops["management"]["stop_loss"] = None
     original = copy.deepcopy(current)
     original["universe"] = dict(list(current["universe"].items())[:37])
+    no_stop = copy.deepcopy(current)
+    no_stop["management"]["stop_loss"] = None
     base_only = copy.deepcopy(current)
     base_only["risk"]["max_new_positions_per_day"] = 0
     no_trend = copy.deepcopy(base_only)
@@ -151,7 +163,10 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
     result = {
         "Current method": current,
         "Current method, original 37 symbols": original,
-        "Current method, no base": premium,
+        "Current method, no base": without_base(current),
+        "Current method, no stop loss": no_stop,
+        "45 days, half profit": longer,
+        "45 days, half profit, no base": premium,
         "Base only": base_only,
         "Base only, no trend rule": no_trend,
         "First method": config,
@@ -196,9 +211,9 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
     for name, start, short, by_delta, target in (
             ("No base, 25 days", premium, True, False, 0.5), ("No base, 30 delta exit", premium, False, True, 0.5),
             ("No base, 25 days and 30 delta exit", premium, True, True, 0.5),
-            ("No base, 25 days, 30 delta exit, no profit target", premium, True, True, 1.0),
-            ("With base, 25 days and 30 delta exit", current, True, True, 0.5),
-            ("With base, 25 days, 30 delta exit, no profit target", current, True, True, 1.0)):
+            ("No base, 25 days, 30 delta exit, no profit target", premium, True, True, None),
+            ("With base, 25 days and 30 delta exit", longer, True, True, 0.5),
+            ("With base, 25 days, 30 delta exit, no profit target", longer, True, True, None)):
         result[name] = copy.deepcopy(start)
         rules = result[name]["management"]
         if short:
@@ -207,8 +222,4 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
         if by_delta:
             rules.update(exit_short_delta=0.30, stop_loss=None)
         rules["take_profit"].update(short_put_spread=target, short_call_spread=target)
-    # Leaving later kept doing better, so these two hold on: one with the owner's stop loss, one without any.
-    for name, stop in (("With base, 25 days, stop loss only", 0.5), ("With base, 25 days, no early exit", None)):
-        result[name] = copy.deepcopy(result["With base, 25 days, 30 delta exit, no profit target"])
-        result[name]["management"].update(exit_short_delta=None, stop_loss=stop)
     return result
