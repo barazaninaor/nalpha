@@ -28,7 +28,7 @@ export const GoalCard = ({ results }: { results: BacktestRun['results'] }) => {
   ]
   const met = checks.every((c) => c.passed)
   return (
-    <Card title={<>Goal: steady income <Badge tone={met ? 'up' : 'down'}>{met ? 'Met' : 'Not met'}</Badge></>}>
+    <Card title={<>Goal: Steady Income <Badge tone={met ? 'up' : 'down'}>{met ? 'Met' : 'Not met'}</Badge></>}>
       <ul className="checks">
         {checks.map((c) => (
           <li key={c.name}>

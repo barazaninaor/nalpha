@@ -9,7 +9,7 @@ export const Home = () => (
       Sells options when they are expensive, holds cash when they are cheap, and knows the most it can lose before every trade.
     </p>
     <div className="actions">
-      <Link className="button" to={isLoggedIn() ? '/dashboard' : '/login'}>{isLoggedIn() ? 'Open dashboard' : 'Log in'}</Link>
+      <Link className="button" to={isLoggedIn() ? '/dashboard' : '/login'}>{isLoggedIn() ? 'Open Dashboard' : 'Log In'}</Link>
     </div>
     <div className="grid three">
       <Card title="Volatility first">

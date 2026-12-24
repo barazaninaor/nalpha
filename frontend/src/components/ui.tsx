@@ -1,4 +1,5 @@
 import { Children, useState, type ReactNode } from 'react'
+import { titleCase } from '../format'
 
 export const Title = ({ children, note }: { children: ReactNode; note?: ReactNode }) => (
   <header className="page-title">
@@ -9,14 +10,14 @@ export const Title = ({ children, note }: { children: ReactNode; note?: ReactNod
 
 export const Card = ({ title, children, className = '' }: { title?: ReactNode; children: ReactNode; className?: string }) => (
   <section className={`card ${className}`}>
-    {title && <h2>{title}</h2>}
+    {title && <h2>{typeof title === 'string' ? titleCase(title) : title}</h2>}
     {children}
   </section>
 )
 
 export const Stat = ({ name, value, note, tone = '' }: { name: string; value: ReactNode; note?: ReactNode; tone?: string }) => (
   <div className="card stat">
-    <span className="stat-name">{name}</span>
+    <span className="stat-name">{titleCase(name)}</span>
     <strong className={tone}>{value}</strong>
     {note && <span className="stat-note">{note}</span>}
   </div>
@@ -31,7 +32,7 @@ export const Meter = ({ name, used, limit, text }: { name: string; used: number;
   const share = Math.min(Math.abs(used) / limit, 1)
   return (
     <div className="meter">
-      <div><span>{name}</span><span>{text}</span></div>
+      <div><span>{titleCase(name)}</span><span>{text}</span></div>
       <div className="meter-track" role="meter" aria-label={name} aria-valuenow={Math.round(share * 100)} aria-valuemin={0} aria-valuemax={100}>
         <div className={share > 0.85 ? 'hot' : ''} style={{ width: `${share * 100}%` }} />
       </div>
@@ -88,7 +89,7 @@ export const Table = ({ head, values, children, sortBy, pinned = 0 }: {
           return (
             <th key={i} scope="col" aria-sort={active ? (sort.down ? 'descending' : 'ascending') : undefined}>
               <button className={`sort ${active ? 'on' : ''}`} onClick={() => choose(i)}>
-                {cell} <span aria-hidden="true">{active ? (sort.down ? '▼' : '▲') : '↕'}</span>
+                {titleCase(cell)} <span aria-hidden="true">{active ? (sort.down ? '▼' : '▲') : '↕'}</span>
               </button>
             </th>
           )

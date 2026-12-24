@@ -22,8 +22,8 @@ export const Layout = () => {
         <div className={`menu ${open ? 'open' : ''}`} onClick={() => setOpen(false)}>
           {loggedIn && LINKS.map((name) => <NavLink key={name} to={`/${name.toLowerCase()}`}>{name}</NavLink>)}
           {loggedIn
-            ? <button className="pill" onClick={logOut}>Log out</button>
-            : <Link className="pill" to="/login">Log in</Link>}
+            ? <button className="pill" onClick={logOut}>Log Out</button>
+            : <Link className="pill" to="/login">Log In</Link>}
         </div>
       </nav>
       <main><Outlet /></main>

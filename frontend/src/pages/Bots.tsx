@@ -3,7 +3,7 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YA
 import { useApi } from '../api'
 import { Card, Loading, Table, Title } from '../components/ui'
 import { ValidationCard, Verdict } from '../components/Verdict'
-import { money, percent, shortDate, signedMoney, tone, verdictRank } from '../format'
+import { money, percent, shortDate, signedMoney, tone, verdictRank, titleCase } from '../format'
 import type { BotRun } from '../types'
 
 export const Bots = () => {
@@ -29,7 +29,7 @@ export const Bots = () => {
             r.average_risk, r.profit_factor, r.max_drawdown])}>
           {data.map(({ id, name, results: r }) => (
             <tr key={id} className={id === run.id ? 'selected' : ''}>
-              <th scope="row"><button className="link" onClick={() => setChosen(id)}>{name}</button></th>
+              <th scope="row"><button className="link" onClick={() => setChosen(id)}>{titleCase(name)}</button></th>
               <td><Verdict data={r.validation} /></td>
               <td className="wide">{r.plan}</td>
               <td>{r.trades}</td>

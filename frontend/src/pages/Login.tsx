@@ -22,12 +22,12 @@ export const Login = () => {
   }
   return (
     <>
-      <Title>Log in</Title>
+      <Title>Log In</Title>
       <form className="login card" onSubmit={submit}>
         <label>Email<input name="username" type="email" autoComplete="username" required /></label>
         <label>Password<input name="password" type="password" autoComplete="current-password" required /></label>
         {error && <p className="down" role="alert">{error}</p>}
-        <button className="button" disabled={busy}>{busy ? 'Logging in' : 'Log in'}</button>
+        <button className="button" disabled={busy}>{busy ? 'Logging in' : 'Log In'}</button>
         {busy && <p className="muted">The first login after a quiet period can take up to a minute.</p>}
       </form>
     </>

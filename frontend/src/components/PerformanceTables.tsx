@@ -1,4 +1,4 @@
-import { label, money, percent, signedMoney, tone } from '../format'
+import { label, money, percent, signedMoney, tone, titleCase } from '../format'
 import type { Performance, Summary } from '../types'
 import { Card, Table } from './ui'
 
@@ -8,7 +8,7 @@ const Rows = ({ rows, pinned }: { rows: Record<string, Summary>; pinned?: number
       s.profit_factor, s.average_days, s.pnl])}>
     {Object.entries(rows).map(([name, s]) => (
       <tr key={name}>
-        <th scope="row">{label(name)}</th>
+        <th scope="row">{titleCase(label(name))}</th>
         <td>{s.trades}</td>
         <td>{percent(s.win_rate)}</td>
         <td>{percent(s.predicted_pop)}</td>

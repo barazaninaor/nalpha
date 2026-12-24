@@ -5,7 +5,7 @@ import { GoalCard } from '../components/GoalCard'
 import { PerformanceTables } from '../components/PerformanceTables'
 import { ValidationCard, Verdict } from '../components/Verdict'
 import { Card, Loading, Table, Title } from '../components/ui'
-import { percent, shortDate, signedPercent, tone, verdictRank } from '../format'
+import { percent, shortDate, signedPercent, tone, verdictRank, titleCase } from '../format'
 import type { BacktestRun } from '../types'
 
 export const Backtest = () => {
@@ -34,7 +34,7 @@ export const Backtest = () => {
             const all = r.results.performance.overall
             return (
               <tr key={r.id} className={r.id === run.id ? 'selected' : ''}>
-                <th scope="row"><button className="link" onClick={() => setChosen(r.id)}>{r.name}</button></th>
+                <th scope="row"><button className="link" onClick={() => setChosen(r.id)}>{titleCase(r.name)}</button></th>
                 <td><Verdict data={r.results.validation} /></td>
                 <td>{all?.trades ?? 0}</td>
                 <td>{all ? percent(all.win_rate) : '–'}</td>

@@ -33,7 +33,7 @@ export const Dashboard = () => {
         <Stat name="Portfolio value" value={money(data.equity)} note={`Started at ${money(data.starting_cash)}`} />
         <Stat name="Total return" value={signedPercent(data.return_pct, 2)} tone={tone(data.return_pct)}
           note={`${percent(data.drawdown_pct)} below the peak`} />
-        <Stat name="Open positions" value={data.open_positions} note={<Link to="/portfolio">View portfolio</Link>} />
+        <Stat name="Open positions" value={data.open_positions} note={<Link to="/portfolio">View Portfolio</Link>} />
         <Stat name="Earned per day from time" value={signedMoney(data.theta)} tone={tone(data.theta)}
           note={`${signedMoney(data.vega)} per volatility point`} />
       </div>
@@ -57,9 +57,9 @@ export const Dashboard = () => {
               {cycle.summary.vetoed} vetoed. <Link to="/agents">See why</Link></p>
           )}
           <div className="actions left">
-            <button className="button" onClick={() => act('/cycles', {}, 'Run started. It takes a few minutes. Reload to see the result.')}>Run now</button>
+            <button className="button" onClick={() => act('/cycles', {}, 'Run started. It takes a few minutes. Reload to see the result.')}>Run Now</button>
             <button className="button plain" onClick={() => act('/halt', { halted: !data.halted }, data.halted ? 'Trading resumed.' : 'New trades halted.')}>
-              {data.halted ? 'Resume trading' : 'Halt new trades'}
+              {data.halted ? 'Resume Trading' : 'Halt New Trades'}
             </button>
           </div>
           {message && <p role="status" className="muted">{message}</p>}

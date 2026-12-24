@@ -1,6 +1,6 @@
 import { useApi } from '../api'
 import { Card, Loading, Table, Title } from '../components/ui'
-import { label } from '../format'
+import { label, titleCase } from '../format'
 
 type Config = Record<string, Record<string, unknown>>
 
@@ -40,7 +40,7 @@ export const Strategy = () => {
         <Card key={name} title={label(name)}>
           <Table head={['Setting', 'Value']}
             values={Object.entries(values).map(([key, value]) => [label(key), typeof value === 'number' ? value : show(value)])}>
-            {Object.entries(values).map(([key, value]) => <tr key={key}><th scope="row">{label(key)}</th><td className="wide">{show(value)}</td></tr>)}
+            {Object.entries(values).map(([key, value]) => <tr key={key}><th scope="row">{titleCase(label(key))}</th><td className="wide">{show(value)}</td></tr>)}
           </Table>
         </Card>
       ))}
