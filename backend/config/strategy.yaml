@@ -234,6 +234,7 @@ management:
     put_debit_spread: 0.50
     calendar: 0.25
   stop_loss: 0.50               # OWNER: close at this share of the maximum loss. OA uses no stops
+  exit_short_delta: null        # tested: close when the sold option reaches this delta. null = off
   exit_dte: 15                  # OA: enter near 45 days, leave near 15
   roll_tested_delta: 0.30       # OA
   roll_min_dte: 21              # PROPOSED

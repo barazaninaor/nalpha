@@ -64,12 +64,22 @@ Decisions are plain rules, all in [`backend/config/strategy.yaml`](backend/confi
 | Bull put, bear call when symbol falling | Rejected | 634 | 81.2% | -1.4% | 6.3% | 5.0% | -0.01% |
 | Bear call only when symbol falling | Rejected | 296 | 80.4% | -7.9% | 9.4% | 2.9% | +0.26% |
 | Bear call only when both falling | Rejected | 72 | 84.7% | -0.8% | 4.4% | 1.6% | +0.10% |
+| No base, 25 days | Unproven | 514 | 88.5% | +3.8% | 8.7% | 5.3% | -0.01% |
+| No base, 30 delta exit | Rejected | 465 | 68.4% | -3.5% | 6.7% | 2.9% | -0.24% |
+| No base, 25 days and 30 delta exit | Unproven | 554 | 70.9% | +0.5% | 5.0% | 2.8% | -0.06% |
+| No base, 25 days, 30 delta exit, no profit target | Unproven | 474 | 64.8% | +7.9% | 4.8% | 3.2% | +0.05% |
+| With base, 25 days and 30 delta exit | Unproven | 529 | 71.6% | +29.7% | 8.0% | 7.5% | -1.02% |
+| With base, 25 days, 30 delta exit, no profit target | Unproven | 389 | 66.8% | +38.8% | 6.2% | 7.5% | -0.94% |
+| With base, 25 days, stop loss only | Supported | 343 | 86.3% | +49.3% | 7.4% | 8.3% | -0.79% |
+| With base, 25 days, no early exit | Supported | 339 | 86.7% | +55.2% | 7.2% | 8.3% | -0.68% |
 | *Holding SPY* | | | | *+102%* | *18.8%* | *15.5%* | *-2.32%* |
 
 Falling months is the average monthly result when SPY fell. Idle cash earns nothing here.
 
 How to read it:
 
+- **25 days with only a stop loss is the first version the validator supports**: 10.6% a year. It also earned 8.0% to 11.7% in 13 nearby tests: other strikes, stops and dates, half of the symbols, and double or triple costs. Leaving early hurt every time.
+- It has not been through a crash. The same trade on S&P 500 options alone, modelled from VIX, lost 11% in 2020 and 7% in 2022, and earned 4.2% a year since 2016. It was chosen after many tests, so expect less than the table shows.
 - Most of the current method's return comes from the base, not from the options. The options added about 0.8% a year and raised volatility from 6.2% to 8.5%.
 - Bear calls lost money in every version, over a period when the market mostly rose. Waiting for a falling market and symbol removed most of that loss. Wide bull puts and wide iron condors made money. More symbols meant more trades, not better ones.
 - "First method" is the system before December 2026. All rows except the current and wide ones build on it.

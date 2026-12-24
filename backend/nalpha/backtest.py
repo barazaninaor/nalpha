@@ -192,4 +192,23 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
                 continue  # that is the current method without its base
             result[f"{title} {name}"] = copy.deepcopy(premium)
             result[f"{title} {name}"]["strategist"].update(only_strategies=strategies, bear_call_needs=needs)
+    # Suggested by 30 years of S&P 500: shorter trades, and leaving when the sold option comes under pressure.
+    for name, start, short, by_delta, target in (
+            ("No base, 25 days", premium, True, False, 0.5), ("No base, 30 delta exit", premium, False, True, 0.5),
+            ("No base, 25 days and 30 delta exit", premium, True, True, 0.5),
+            ("No base, 25 days, 30 delta exit, no profit target", premium, True, True, 1.0),
+            ("With base, 25 days and 30 delta exit", current, True, True, 0.5),
+            ("With base, 25 days, 30 delta exit, no profit target", current, True, True, 1.0)):
+        result[name] = copy.deepcopy(start)
+        rules = result[name]["management"]
+        if short:
+            result[name]["strategist"]["dte"]["credit"] = {"min": 18, "target": 25, "max": 38}
+            rules["exit_dte"] = 5
+        if by_delta:
+            rules.update(exit_short_delta=0.30, stop_loss=None)
+        rules["take_profit"].update(short_put_spread=target, short_call_spread=target)
+    # Leaving later kept doing better, so these two hold on: one with the owner's stop loss, one without any.
+    for name, stop in (("With base, 25 days, stop loss only", 0.5), ("With base, 25 days, no early exit", None)):
+        result[name] = copy.deepcopy(result["With base, 25 days, 30 delta exit, no profit target"])
+        result[name]["management"].update(exit_short_delta=None, stop_loss=stop)
     return result

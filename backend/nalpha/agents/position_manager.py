@@ -11,7 +11,7 @@ from typing import Any
 
 from nalpha.broker.fills import net_cash
 from nalpha.data.market import Market
-from nalpha.domain import DEBIT, Leg, Position, Quote
+from nalpha.domain import CREDIT, DEBIT, Leg, Position, Quote
 from nalpha.quant import payoff
 
 
@@ -72,6 +72,11 @@ class PositionManager:
         if stop is not None and loss >= stop:
             return Action("close", f"Stop loss reached ({loss / position.max_loss:.0%} of maximum loss)",
                           quotes, closing)
+        limit = self.config.get("exit_short_delta")
+        tested = max((abs(q.delta) for leg, q in zip(position.legs, quotes, strict=True) if leg.quantity < 0),
+                     default=0.0)
+        if limit and position.strategy in CREDIT and tested >= limit:
+            return Action("close", f"The sold option reached {tested * 100:.0f} delta", quotes, closing)
         if days_left <= self.config["exit_dte"]:
             return Action("close", f"Time exit with {days_left} days left", quotes, closing)
         ex_dividend = market.events(position.symbol).ex_dividend

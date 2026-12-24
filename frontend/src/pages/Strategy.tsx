@@ -10,7 +10,7 @@ const MATRIX = [
 ]
 
 const show = (value: unknown): string =>
-  Array.isArray(value) ? value.map(show).join('; ')
+  value === null ? 'Off' : Array.isArray(value) ? value.map(show).join('; ')
     : value && typeof value === 'object' ? Object.entries(value).map(([k, v]) => `${label(k)} ${show(v)}`).join(', ')
       : String(value)
 

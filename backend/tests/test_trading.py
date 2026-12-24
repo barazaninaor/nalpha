@@ -10,7 +10,7 @@ from nalpha.agents.strategist import ContractBuilder, NoTrade, StrategySelector
 from nalpha.broker.fills import net_cash
 from nalpha.broker.simulator import Fill, SimulatorBroker
 from nalpha.config import strategy
-from nalpha.domain import CREDIT, Portfolio, Quote
+from nalpha.domain import CREDIT, Portfolio, Position, Quote
 from tests.conftest import wave
 
 TODAY = date(2026, 6, 12)
@@ -301,3 +301,17 @@ def test_bear_call_waits_for_a_falling_market_and_symbol(make_market):
     blocked = {(m, s): manager._bear_blocked(make_market({"SPY": spy, "AAPL": stock}), "AAPL") is not None
                for m, spy in (("up", up), ("down", down)) for s, stock in (("up", up), ("down", down))}
     assert blocked == {("up", "up"): True, ("up", "down"): True, ("down", "up"): True, ("down", "down"): False}
+
+
+def test_short_delta_exit_is_optional_and_only_under_pressure(config, make_market):
+    from nalpha.agents.position_manager import PositionManager
+    config["management"].update(stop_loss=None, exit_dte=0)
+    market = make_market({"SPY": wave()})
+    proposal = build(config, market, "short_put_spread")
+    position = Position("SPY", "us_index", "short_put_spread", "neutral", proposal.legs, 1, market.today,
+                        proposal.net, proposal.max_profit, proposal.max_loss, proposal.pop, proposal.spot,
+                        proposal.iv, 80, 1.0)
+    held = abs(proposal.quotes[0].delta)
+    for limit, expected in ((None, "hold"), (held + 0.05, "hold"), (held - 0.05, "close")):
+        config["management"]["exit_short_delta"] = limit
+        assert PositionManager(config).review(market, position, None).kind == expected
