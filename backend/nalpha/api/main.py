@@ -8,7 +8,8 @@ from collections import Counter
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import date
-from typing import Any
+from typing import Any, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,7 +18,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from nalpha import chain, trial
+from nalpha import chain, chart, feed, trial
+from nalpha import orders as desk
 from nalpha.agents import performance
 from nalpha.agents.position_manager import PositionManager
 from nalpha.api.auth import current_user, get_db, login
@@ -29,6 +31,7 @@ from nalpha.db import (
     Cycle,
     EquitySnapshot,
     OrderRow,
+    OrderTicket,
     PositionRow,
     ScreenerRow,
     session,
@@ -70,6 +73,21 @@ class Credentials(BaseModel):
 
 class Halt(BaseModel):
     halted: bool
+
+
+class TicketLeg(BaseModel):
+    right: Literal["C", "P"]
+    side: Literal[1, -1]
+    strike: float = Field(gt=0, lt=100_000)
+
+
+class Ticket(BaseModel):
+    symbol: str = Field(max_length=12)
+    strategy: str = Field(max_length=30)
+    expiration: date
+    legs: list[TicketLeg] = Field(min_length=1, max_length=4)
+    contracts: int = Field(ge=1, le=desk.MOST)
+    limit: float = Field(gt=-10_000, lt=10_000)  # received for a share, or paid if negative
 
 
 @app.get("/health")
@@ -225,6 +243,14 @@ def screener(db: Session = Depends(get_db)) -> dict[str, Any]:
     return {"updated_at": newest, "source": source, "rows": [f.row for f in found]}
 
 
+@api.get("/chart/{symbol}")
+def symbol_chart(symbol: str) -> dict[str, Any]:
+    try:
+        return chart.chart(symbol)
+    except chain.NoOptions as error:
+        raise HTTPException(404, str(error)) from error
+
+
 @api.get("/options/{symbol}")
 def option_dates(symbol: str) -> list[str]:
     try:
@@ -239,6 +265,46 @@ def option_board(symbol: str, expiration: date) -> dict[str, Any]:
         return chain.board(symbol, expiration)
     except chain.NoOptions as error:
         raise HTTPException(404, str(error)) from error
+
+
+@api.get("/ibkr")
+def ibkr(db: Session = Depends(get_db)) -> dict[str, Any]:
+    return feed.account(db, utcnow())
+
+
+def _ticket(order: OrderTicket) -> dict[str, Any]:
+    return {"id": order.id, "created_at": feed.utc(order.created_at), "status": order.status,
+            "filled": order.filled, "price": order.price, "message": order.message, "cancel": order.cancel,
+            **order.data}
+
+
+@api.get("/ibkr/orders")
+def ibkr_orders(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    return [_ticket(o) for o in db.scalars(select(OrderTicket).order_by(OrderTicket.created_at.desc()).limit(30))]
+
+
+@api.post("/ibkr/orders/{key}")
+def send_order(key: UUID, ticket: Ticket, db: Session = Depends(get_db)) -> dict[str, Any]:
+    try:
+        return _ticket(desk.submit(db, str(key), ticket.model_dump(mode="json"), utcnow()))
+    except desk.Refused as error:
+        raise HTTPException(409, str(error)) from error
+
+
+@api.post("/ibkr/orders/{key}/cancel")
+def cancel_order(key: UUID, db: Session = Depends(get_db)) -> dict[str, Any]:
+    try:
+        return _ticket(desk.cancel(db, str(key), utcnow()))
+    except desk.Refused as error:
+        raise HTTPException(409, str(error)) from error
+
+
+@api.get("/ibkr/{symbol}/{expiration}/{legs}")
+def ibkr_quotes(symbol: str, expiration: date, legs: str, db: Session = Depends(get_db)) -> dict[str, Any]:
+    try:
+        return feed.quotes(db, symbol, expiration, legs, utcnow())
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
 
 
 @api.get("/strategy")

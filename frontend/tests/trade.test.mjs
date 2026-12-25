@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { evaluate, fill, impliedVol, largest, optionDelta, optionValue, startStrikes, STRATEGIES } from '../src/trade.ts'
+import { evaluate, fill, greeks, impliedVol, largest, optionDelta, optionValue, recognise, startStrikes, STRATEGIES } from '../src/trade.ts'
 
 const near = (a, b, by = 1e-6) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`)
 const T = 30 / 365
@@ -87,4 +87,30 @@ test('every strategy starts from strikes that make a valid trade', () => {
     assert.equal(typeof evaluate({ legs, spot: 100, days: 30, iv: 0.3, expected: 0.3, fee: 0.65 }), 'object', id)
   }
   assert.deepEqual(startStrikes('bull_put', [], 100, T), [undefined, undefined])
+})
+
+test('Greeks match the server', () => {
+  const found = greeks('P', 100, 95, T, 0.3)
+  for (const [name, value] of Object.entries({"delta": -0.24900887149337592, "gamma": 0.036869710001367705, "theta": -0.04258083827948952, "vega": 0.09091161370200256})) near(found[name], value, 1e-6)
+})
+
+test('a worse price than the fair one costs money when the volatility of the leg is known', () => {
+  const [low, high] = [90, 95].map((strike) => optionValue('P', 100, strike, T, 0.3))
+  const legs = [{ right: 'P', side: 1, strike: 90, price: low + 0.05, vol: 0.3 }, { right: 'P', side: -1, strike: 95, price: high - 0.05, vol: 0.3 }]
+  near(evaluate({ legs, spot: 100, days: 30, iv: 0.3, expected: 0.3, fee: 0 }).value, -10, 1e-4)
+})
+
+test('free cash also limits the size', () => {
+  const account = { size: 20000, atRisk: 0, perTrade: 2, total: 50 }
+  assert.deepEqual([largest({ ...account, cash: 250 }, 100).contracts, largest({ ...account, cash: 250 }, 100).limit], [2, 'cash'])
+  assert.equal(largest({ ...account, cash: 0 }, 100).contracts, 0)
+})
+
+test('legs from a screenshot are recognised in any order', () => {
+  const leg = (right, side, strike) => ({ right, side, strike })
+  const found = recognise([leg('P', -1, 335), leg('P', 1, 325)])
+  assert.deepEqual([found.id, found.legs.map((l) => l.strike)], ['bull_put', [325, 335]])
+  assert.equal(recognise([leg('C', 1, 110), leg('C', -1, 105), leg('P', -1, 95), leg('P', 1, 90)]).id, 'iron_condor')
+  assert.equal(recognise([leg('C', 1, 110), leg('C', -1, 100), leg('P', -1, 100), leg('P', 1, 90)]).id, 'iron_butterfly')
+  assert.equal(recognise([leg('C', -1, 100)]), undefined)
 })

@@ -102,3 +102,13 @@ export type ScreenerRow = {
   earnings: string | null; ex_dividend: string | null
 }
 export type ScreenerData = { updated_at: string | null; source: 'yahoo' | 'ibkr' | null; rows: ScreenerRow[] }
+
+export type Picture = {
+  candles: [day: string, open: number, high: number, low: number, close: number, volume: number][]
+  sma50: (number | null)[]; sma200: (number | null)[]; levels: ['Support' | 'Resistance', number][]
+}
+export type Reading = {
+  verdict: string; lean: number; swing: number; chart: number; atr_pct: number; relative_volume: number
+  signals: { name: string; value: number; note: string }[]; families: { name: string; value: number; note: string }[]
+}
+export type ChartData = { daily: Picture; weekly: Picture; reading: Reading | null }

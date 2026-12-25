@@ -14,6 +14,7 @@ from nalpha.screen import yahoo_name
 
 KEEP = 300  # seconds: repeated visits do not ask Yahoo again
 AROUND = 0.35  # strikes further than this from the price are left out
+PROBLEM = "Yahoo did not send option prices. Type the prices yourself or try again"
 _known: dict[tuple[str, ...], tuple[float, Any]] = {}
 
 
@@ -21,7 +22,7 @@ class NoOptions(Exception):
     pass
 
 
-def _remember(key: tuple[str, ...], ask: Callable[[], Any]) -> Any:
+def remember(key: tuple[str, ...], ask: Callable[[], Any], problem: str = PROBLEM) -> Any:
     now = time.monotonic()
     for old in [k for k, (at, _) in list(_known.items()) if now - at > KEEP]:
         _known.pop(old, None)
@@ -29,14 +30,14 @@ def _remember(key: tuple[str, ...], ask: Callable[[], Any]) -> Any:
         try:
             _known[key] = (now, ask())
         except Exception as error:  # yfinance raises many unrelated types
-            raise NoOptions("Yahoo did not send option prices. Type the prices yourself or try again") from error
+            raise NoOptions(problem) from error
     return _known[key][1]
 
 
 def expirations(symbol: str) -> list[str]:
     if symbol not in screener_symbols():
         raise NoOptions("This symbol is not in the Screener")
-    return _remember((symbol,), lambda: list(yf.Ticker(yahoo_name(symbol)).options))
+    return remember((symbol,), lambda: list(yf.Ticker(yahoo_name(symbol)).options))
 
 
 def board(symbol: str, expiration: date) -> dict[str, Any]:
@@ -53,4 +54,4 @@ def board(symbol: str, expiration: date) -> dict[str, Any]:
         return {"spot": spot, "open": chain.underlying.get("marketState") == "REGULAR",
                 "quotes": [[q.right, q.strike, q.bid, q.ask, round(q.iv, 4)] for q in quotes
                            if abs(q.strike / spot - 1) <= AROUND]}
-    return _remember((symbol, expiration.isoformat()), ask)
+    return remember((symbol, expiration.isoformat()), ask)

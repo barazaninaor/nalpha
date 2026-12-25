@@ -22,9 +22,17 @@ GitHub disables scheduled workflows after 60 days without repository activity. R
 
 ## IBKR prices for the Screener (optional, home computer only)
 
-1. In TWS: Global Configuration > API > Settings, enable socket clients. Keep "Read-Only API" on.
+1. In TWS: Global Configuration > API > Settings, enable socket clients. Keep "Read-Only API" on, unless you want to send orders from the site.
 2. Check that `IB_PORT` in `.env` matches the port shown there.
 3. Double-click `nalpha-live.bat` and leave the window open. It waits for TWS, loads IV history, and brings live prices if the login has them.
+
+### Your own orders from the Calculator window
+
+1. In `.env`, set `IB_ACCOUNT` to your paper account for orders, and `IB_READ_ACCOUNT` to the account whose cash and size the site may show.
+2. In TWS, turn "Read-Only API" off.
+3. Keep `nalpha-live.bat` running. The site stores an approved order in the database, and this program passes it to TWS.
+
+An order is refused unless the port is a paper port and the only account in that TWS session equals `IB_ACCOUNT`. An order that waits more than a minute expires and is not sent.
 
 ## IBKR paper trading (optional, home computer only)
 

@@ -1,9 +1,9 @@
+import { lazy, Suspense } from 'react'
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { Agents } from './pages/Agents'
 import { Backtest } from './pages/Backtest'
 import { Bots } from './pages/Bots'
-import { Calculator } from './pages/Calculator'
 import { Dashboard } from './pages/Dashboard'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
@@ -12,6 +12,9 @@ import { Scanner } from './pages/Scanner'
 import { Screener } from './pages/Screener'
 import { Strategy } from './pages/Strategy'
 import { RequireLogin } from './components/RequireLogin'
+
+// The chart library is large, so it loads only where it is used.
+const Calculator = lazy(() => import('./pages/Calculator').then((m) => ({ default: m.Calculator })))
 
 // Hash routing: GitHub Pages serves one file and knows nothing about routes.
 export const App = () => (
@@ -23,7 +26,7 @@ export const App = () => (
         <Route element={<RequireLogin />}>
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="screener" element={<Screener />} />
-          <Route path="calculator" element={<Calculator />} />
+          <Route path="calculator" element={<Suspense><Calculator /></Suspense>} />
           <Route path="scanner" element={<Scanner />} />
           <Route path="portfolio" element={<Portfolio />} />
           <Route path="agents" element={<Agents />} />

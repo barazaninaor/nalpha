@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApi } from '../api'
+import { CalculatorWindow } from '../components/CalculatorWindow'
 import { Checklists } from '../components/Checklists'
 import { Card, Loading, Table, Title, type Value } from '../components/ui'
 import { dateTime, label, signedPercent, titleCase, tone } from '../format'
@@ -74,8 +75,8 @@ export const Screener = () => {
   const [stars, setStars] = useStored<string[]>('nalpha_stars', [])
   const [search, setSearch] = useState('')
   const [chosen, setChosen] = useState<string | null>(null)
+  const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
-  const top = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const timer = setInterval(reload, 5 * 60_000)
     return () => clearInterval(timer)
@@ -83,6 +84,7 @@ export const Screener = () => {
   if (!data) return <Loading slow={slow} error={error} />
   if (!data.updated_at || !data.source) return <><Title>Screener</Title><Card><p className="muted">The symbols have not been measured yet.</p></Card></>
 
+  const row = data.rows.find((r) => r.symbol === chosen) ?? null
   const text = search.trim().toLowerCase()
   const shown = data.rows.filter((r) =>
     (!filters.starred || stars.includes(r.symbol)) && (!filters.ideas || isIdea(r)) && (!filters.etfs || r.kind === 'etf')
@@ -95,7 +97,7 @@ export const Screener = () => {
   )
   const choose = (symbol: string) => {
     setChosen(symbol)
-    top.current?.scrollIntoView({ behavior: 'smooth' })
+    setOpen(true)
   }
   const copy = () => navigator.clipboard.writeText(shown.map((r) => r.symbol).join(' ')).then(() => {
     setCopied(true)
@@ -106,7 +108,8 @@ export const Screener = () => {
   return (
     <>
       <Title note={`Filter and rank all available symbols. ${SOURCE[data.source]}. Updated ${dateTime(data.updated_at)}.`}>Screener</Title>
-      <div ref={top} className="anchor screener"><Checklists row={data.rows.find((r) => r.symbol === chosen) ?? null} /></div>
+      <div className="screener"><Checklists row={row} onCalculate={() => setOpen(true)} /></div>
+      {open && row && <CalculatorWindow key={row.symbol} row={row} onClose={() => setOpen(false)} />}
       <Card className="screener">
         <div className="chips">
           {toggle('starred', '★ Watchlist')}{toggle('ideas', 'Ideas')}{toggle('etfs', 'ETFs')}
@@ -160,7 +163,7 @@ export const Screener = () => {
         )}
         <p className="muted">Ideas pass the steps that data can answer: 3 liquidity bars, IV Rank 50 or more, and no known earnings within 45 days.
           Beta compares the past year with SPY. Techs counts bullish, neutral and bearish rules on the chart.
-          The watchlist and the checklists are saved in this browser only. Nothing here is a recommendation, and the page cannot send orders.</p>
+          The watchlist and the checklists are saved in this browser only. Click a symbol to open its chart and the Calculator. Nothing here is a recommendation.</p>
       </Card>
     </>
   )

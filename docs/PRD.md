@@ -167,13 +167,14 @@ GitHub Actions (weekdays) ──> engine ──┐
 Home PC with TWS (optional) ─> engine ─┼──> Neon PostgreSQL <── FastAPI on Render <── React on GitHub Pages
 ```
 
-Render cannot reach TWS on a home computer, so IBKR paper orders are only possible from the local machine. Database design: [DATABASE.md](DATABASE.md). Setup: [DEPLOYMENT.md](DEPLOYMENT.md).
+Render cannot reach TWS on a home computer, so the site and `nalpha-live.bat` on the local machine exchange quotes and the owner's approved paper orders through the database. Database design: [DATABASE.md](DATABASE.md). Setup: [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ### Security
 
 - Login with bcrypt hashes and signed tokens. Users are created from the command line only.
 - Secrets live in `.env`, Render and GitHub Secrets, never in the repository.
 - The repository and its Actions logs are public, so scheduled runs print no positions or amounts.
+- Orders from the site need an explicit approval, a limited loss, and a paper account. The bot never uses this path.
 - The IBKR adapter refuses to work unless the port is a paper port, the account number starts with `D`, and it equals `IB_ACCOUNT`.
 
 ## 9. Success criteria

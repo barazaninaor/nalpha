@@ -215,6 +215,29 @@ class ScreenerRow(Base):
     row: Mapped[dict[str, Any]]    # what the page shows, built from the two above
 
 
+class FeedRow(Base):
+    """Messages between the site and TWS on the owner's computer: the account, and quotes for the Calculator."""
+    __tablename__ = "feed_rows"
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    asked_at: Mapped[datetime | None]
+    answered_at: Mapped[datetime | None]
+    data: Mapped[dict[str, Any]]
+
+
+class OrderTicket(Base):
+    """An order the owner approved on the site. Its price is received for a share, or paid if negative."""
+    __tablename__ = "order_tickets"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    created_at: Mapped[datetime]
+    updated_at: Mapped[datetime]
+    status: Mapped[str] = mapped_column(String(12))
+    cancel: Mapped[bool]  # the owner asked to cancel it
+    filled: Mapped[int]
+    price: Mapped[float | None]
+    message: Mapped[str | None] = mapped_column(String(300))
+    data: Mapped[dict[str, Any]]
+
+
 class BacktestRun(Base):
     __tablename__ = "backtest_runs"
     id: Mapped[int] = mapped_column(primary_key=True)

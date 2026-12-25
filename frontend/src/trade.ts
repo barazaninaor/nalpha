@@ -1,18 +1,19 @@
 /** The arithmetic of one option trade held to expiration. No imports, so the tests can load it directly. */
 export type Right = 'C' | 'P'
-export type Leg = { right: Right; side: 1 | -1; strike: number; price: number }
-type Shape = { name: string; kind: 'credit' | 'debit'; view: string; legs: [Right, 1 | -1][] }
+/** `vol` is the leg's own implied volatility. Without it, the price decides. */
+export type Leg = { right: Right; side: 1 | -1; strike: number; price: number; vol?: number }
+type Shape = { name: string; kind: 'credit' | 'debit'; lean: 1 | 0 | -1; view: string; legs: [Right, 1 | -1][] }
 
 /** Legs go from the lowest strike to the highest. Every loss is limited. */
 export const STRATEGIES = {
-  bull_put: { name: 'Bull put spread', kind: 'credit', view: 'Earns if the price rises, stands still or falls a little.', legs: [['P', 1], ['P', -1]] },
-  bear_call: { name: 'Bear call spread', kind: 'credit', view: 'Earns if the price falls, stands still or rises a little.', legs: [['C', -1], ['C', 1]] },
-  iron_condor: { name: 'Iron condor', kind: 'credit', view: 'Earns if the price stays inside a range.', legs: [['P', 1], ['P', -1], ['C', -1], ['C', 1]] },
-  iron_butterfly: { name: 'Iron butterfly', kind: 'credit', view: 'Earns if the price ends close to the middle strike.', legs: [['P', 1], ['P', -1], ['C', -1], ['C', 1]] },
-  call_debit: { name: 'Call debit spread', kind: 'debit', view: 'Earns if the price rises enough.', legs: [['C', 1], ['C', -1]] },
-  put_debit: { name: 'Put debit spread', kind: 'debit', view: 'Earns if the price falls enough.', legs: [['P', -1], ['P', 1]] },
-  long_call: { name: 'Long call', kind: 'debit', view: 'Earns if the price rises a lot.', legs: [['C', 1]] },
-  long_put: { name: 'Long put', kind: 'debit', view: 'Earns if the price falls a lot.', legs: [['P', 1]] },
+  bull_put: { name: 'Bull put spread', kind: 'credit', lean: 1, view: 'Earns if the price rises, stands still or falls a little.', legs: [['P', 1], ['P', -1]] },
+  bear_call: { name: 'Bear call spread', kind: 'credit', lean: -1, view: 'Earns if the price falls, stands still or rises a little.', legs: [['C', -1], ['C', 1]] },
+  iron_condor: { name: 'Iron condor', kind: 'credit', lean: 0, view: 'Earns if the price stays inside a range.', legs: [['P', 1], ['P', -1], ['C', -1], ['C', 1]] },
+  iron_butterfly: { name: 'Iron butterfly', kind: 'credit', lean: 0, view: 'Earns if the price ends close to the middle strike.', legs: [['P', 1], ['P', -1], ['C', -1], ['C', 1]] },
+  call_debit: { name: 'Call debit spread', kind: 'debit', lean: 1, view: 'Earns if the price rises enough.', legs: [['C', 1], ['C', -1]] },
+  put_debit: { name: 'Put debit spread', kind: 'debit', lean: -1, view: 'Earns if the price falls enough.', legs: [['P', -1], ['P', 1]] },
+  long_call: { name: 'Long call', kind: 'debit', lean: 1, view: 'Earns if the price rises a lot.', legs: [['C', 1]] },
+  long_put: { name: 'Long put', kind: 'debit', lean: -1, view: 'Earns if the price falls a lot.', legs: [['P', 1]] },
 } satisfies Record<string, Shape>
 export type StrategyId = keyof typeof STRATEGIES
 
@@ -45,6 +46,18 @@ export const optionValue = (right: Right, spot: number, strike: number, t: numbe
 }
 export const optionDelta = (right: Right, spot: number, strike: number, t: number, vol: number) =>
   cdf(d1(spot, strike, t, vol)) - (right === 'P' ? 1 : 0)
+export type Greeks = { delta: number; gamma: number; theta: number; vega: number }
+/** Per share. Theta is per calendar day and vega per volatility point, like in TWS. */
+export const greeks = (right: Right, spot: number, strike: number, t: number, vol: number): Greeks => {
+  const a = d1(spot, strike, t, vol)
+  const b = a - vol * Math.sqrt(t)
+  const density = Math.exp((-a * a) / 2) / Math.sqrt(2 * Math.PI)
+  const carry = RATE * strike * Math.exp(-RATE * t) * (right === 'C' ? cdf(b) : -cdf(-b))
+  return {
+    delta: optionDelta(right, spot, strike, t, vol), gamma: density / (spot * vol * Math.sqrt(t)),
+    theta: ((-spot * density * vol) / (2 * Math.sqrt(t)) - carry) / 365, vega: (spot * density * Math.sqrt(t)) / 100,
+  }
+}
 /** Chance that the price ends below a level. */
 const below = (level: number, spot: number, t: number, vol: number) =>
   level <= 0 ? 0 : cdf(vol * Math.sqrt(t) - d1(spot, level, t, vol))
@@ -94,7 +107,7 @@ export const evaluate = ({ legs, spot, days, iv, expected, fee }: Inputs): Outco
   if (maxLoss <= 0) return 'These prices would make a loss impossible, so at least one of them is wrong.'
   if (maxProfit <= 0) return 'These prices leave no way to earn, so at least one of them is wrong or the costs are too high.'
 
-  const vols = legs.map((l) => ((impliedVol(l.right, l.price, spot, l.strike, t) ?? iv) * expected) / iv)
+  const vols = legs.map((l) => ((l.vol ?? impliedVol(l.right, l.price, spot, l.strike, t) ?? iv) * expected) / iv)
   const volNear = (price: number) => vols[legs.reduce((best, l, i) => Math.abs(l.strike - price) < Math.abs(legs[best].strike - price) ? i : best, 0)]
   const chanceBelow = (price: number) => (price === Infinity ? 1 : below(price, spot, t, volNear(price)))
   const between = (low: number, high: number) => Math.max(chanceBelow(high) - chanceBelow(low), 0)
@@ -123,15 +136,28 @@ export const evaluate = ({ legs, spot, days, iv, expected, fee }: Inputs): Outco
   }
 }
 
-export type Account = { size: number; atRisk: number; perTrade: number; total: number }
-/** The most contracts that respect both limits, and which limit decided. */
-export const largest = ({ size, atRisk, perTrade, total }: Account, maxLoss: number) => {
+/** `cash` is what is free for new trades. Without it, cash is not checked. */
+export type Account = { size: number; atRisk: number; perTrade: number; total: number; cash?: number }
+/** The most contracts that respect every limit, and which limit decided. */
+export const largest = ({ size, atRisk, perTrade, total, cash = Infinity }: Account, maxLoss: number) => {
   const trade = Math.max((size * perTrade) / 100, 0)
   const room = Math.max((size * total) / 100 - atRisk, 0)
-  return { contracts: Math.floor(Math.min(trade, room) / maxLoss + 1e-9), trade, room, limit: room < trade ? 'total' as const : 'trade' as const }
+  const least = Math.min(trade, room, cash)
+  const limit = least === trade ? 'trade' as const : least === room ? 'total' as const : 'cash' as const
+  return { contracts: Math.floor(Math.max(least, 0) / maxLoss + 1e-9), trade, room, limit }
 }
 
 export type Quote = [right: Right, strike: number, bid: number, ask: number, iv: number]
+/** The strategy that these legs form, with the legs in its order. */
+export const recognise = <T extends { right: Right; side: 1 | -1; strike: number }>(legs: T[]) => {
+  const sorted = [...legs].sort((a, b) => a.strike - b.strike || (a.right === 'P' ? -1 : 1))
+  const id = (Object.keys(STRATEGIES) as StrategyId[]).find((key) => {
+    const shape: Shape = STRATEGIES[key]
+    return shape.legs.length === sorted.length && shape.legs.every(([right, side], i) => sorted[i].right === right && sorted[i].side === side)
+  })
+  return id === 'iron_condor' && sorted[1].strike === sorted[2].strike ? { id: 'iron_butterfly' as const, legs: sorted } : id && { id, legs: sorted }
+}
+
 /** Halfway between the middle price and the worst one, like the simulator. */
 export const fill = ([, , bid, ask]: Quote, side: 1 | -1) => Math.round((((bid + ask) / 2 + (side * (ask - bid)) / 4)) * 1000) / 1000
 

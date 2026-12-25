@@ -6,7 +6,7 @@ import { TRACKS } from '../tracks'
 import type { ScreenerRow } from '../types'
 import { Card } from './ui'
 
-export const Checklists = ({ row }: { row: ScreenerRow | null }) => {
+export const Checklists = ({ row, onCalculate }: { row: ScreenerRow | null; onCalculate: () => void }) => {
   const [chosen, setChosen] = useStored('nalpha_track', 'entry')
   const [ticks, setTicks] = useStored<Record<string, string[]>>('nalpha_checklists', {})
   const [open, setOpen] = useState<string | null>(null)
@@ -45,7 +45,7 @@ export const Checklists = ({ row }: { row: ScreenerRow | null }) => {
                 </button>
                 {answer && <p className={`answer ${answer.ok === null ? '' : answer.ok ? 'up' : 'down'}`}>
                   {answer.ok === null ? '' : answer.ok ? 'Pass: ' : 'Fail: '}{answer.text}</p>}
-                {step.size && <Link className="learn go" to={row ? `/calculator?symbol=${row.symbol}` : '/calculator'}>Open in Calculator</Link>}
+                {step.size && (row ? <button className="learn go" onClick={onCalculate}>Open Calculator</button> : <Link className="learn go" to="/calculator">Open Calculator</Link>)}
                 {open === id && <ul className="learn-text">{step.know.map((k) => <li key={k}>{k}</li>)}</ul>}
               </div>
             </li>

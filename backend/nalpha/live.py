@@ -1,6 +1,9 @@
-"""Feeds the Screener from TWS while it is open on the owner's computer. Read-only: it can never send an order.
+"""Connects the site with TWS while it is open on the owner's computer.
 
-It waits for TWS and loads missing IV history, which is what IV Rank needs. If the login has live prices, it also
+This connection only reads. Orders that the owner approved on the site go through `nalpha.orders`.
+
+It waits for TWS, sends the account and the quotes that the Calculator asks for (see `nalpha.feed`), and loads
+missing IV history, which is what IV Rank needs. If the login has live prices, it also
 brings prices and IV for every symbol every 15 minutes. When TWS closes, it waits again,
 and the cloud goes back to Yahoo prices.
 """
@@ -10,12 +13,13 @@ import datetime as dt
 import logging
 import os
 import time
+from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
 
-from nalpha import screen
+from nalpha import feed, orders, screen
 from nalpha.config import screener_symbols, strategy
 from nalpha.data.ibkr_data import iv_history
 from nalpha.db import IvHistory, ScreenerRow, session
@@ -25,6 +29,8 @@ log = logging.getLogger(__name__)
 EVERY = 900      # seconds between updates
 RETRY = 60       # seconds between attempts to find TWS
 AT_ONCE = 40     # TWS allows 100 streaming symbols, and the owner's own open windows count too
+ASK = 3          # seconds between looks for a question from the Calculator
+ACCOUNT = 30     # seconds between account updates
 SETTLE = 15      # the most seconds to wait for the prices of one group
 TICKS = "106,165"  # implied volatility and the 52-week range. Only accounts with live data receive them
 
@@ -87,12 +93,13 @@ def missing_history(today: date) -> list[str]:
 
 
 def load_history(ib: Any, contracts: dict[str, Any], today: date, until: float,
-                 tried: set[str]) -> int:
+                 tried: set[str], between: Callable[[], None] = lambda: None) -> int:
     """Loads history until it is time for the next prices. The rest waits for the next round."""
     loaded, least = 0, strategy()["screener"]["min_iv_history_days"]
     for symbol in [s for s in missing_history(today) if s not in tried]:
         if time.monotonic() > until:
             break
+        between()
         tried.add(symbol)  # a young company never has enough, so ask once
         if symbol in contracts and (values := iv_history(ib, contracts[symbol])):
             with session() as db:
@@ -106,12 +113,23 @@ def load_history(ib: Any, contracts: dict[str, Any], today: date, until: float,
     return loaded
 
 
-def session_with_tws(ib: Any) -> None:
+def session_with_tws(ib: Any, trader: orders.Trader) -> None:
     """Everything that happens from connecting until TWS closes."""
     contracts = {s: contract(s) for s in screener_symbols()}
     ib.qualifyContracts(*contracts.values())
     contracts = {s: c for s, c in contracts.items() if c.conId}
     tried: set[str] = set()
+    looked = shown = -float("inf")
+
+    def answer() -> None:
+        nonlocal looked, shown
+        if (clock := time.monotonic()) - looked >= ASK:
+            looked, with_account = clock, clock - shown >= ACCOUNT
+            shown = clock if with_account else shown
+            feed.serve(ib, datetime.now(UTC), with_account)
+            trader.work()
+
+    answer()
     while ib.isConnected():
         started, now = time.monotonic(), datetime.now(UTC)
         today = now.astimezone(screen.NEW_YORK).date()
@@ -123,9 +141,10 @@ def session_with_tws(ib: Any) -> None:
         else:
             log.info("%s: this IBKR login has no live prices (no data subscription, or logged in elsewhere). "
                      "The Screener keeps Yahoo prices", now.astimezone().strftime("%H:%M"))
-        if loaded := load_history(ib, contracts, today, started + EVERY - 60, tried):
+        if loaded := load_history(ib, contracts, today, started + EVERY - 60, tried, answer):
             log.info("IV history loaded for %d symbols", loaded)
         while ib.isConnected() and time.monotonic() < started + EVERY:
+            answer()
             ib.sleep(1)
 
 
@@ -136,12 +155,12 @@ def run() -> None:
     client = int(os.getenv("IB_CLIENT_ID") or 917) + 1  # its own number, so other nalpha commands can also connect
     waiting = False
     while True:
-        ib = IB()
+        ib, trader = IB(), orders.Trader(host, port, client + 1)
         try:
             ib.connect(host, port, clientId=client, readonly=True, timeout=10)
             log.info("Connected to TWS, read-only")
             waiting = False
-            session_with_tws(ib)
+            session_with_tws(ib, trader)
         except (OSError, TimeoutError):
             if not waiting:
                 log.info("Waiting for TWS on port %d. Leave this window open", port)
@@ -149,5 +168,6 @@ def run() -> None:
         except Exception as error:  # a lost connection in the middle of a request, or the database
             log.warning("Stopped (%s), trying again in a minute", type(error).__name__)
         finally:
+            trader.close()
             ib.disconnect()
         time.sleep(RETRY)
