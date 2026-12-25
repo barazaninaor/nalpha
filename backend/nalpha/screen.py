@@ -1,6 +1,6 @@
 """The Screener page: every optionable symbol with the numbers a person needs to choose a trade alone.
 
-Two steps. `measure` takes a group of symbols on every GitHub run, so each is done about once a day. It runs in
+Two steps. `measure` takes a group of symbols on every GitHub run, so each is done about every hour. It runs in
 market hours only, because option spreads mean nothing after the close. It covers candles, technical rules, option
 liquidity, IV and dates. `refresh` is light and runs all day: it only brings new prices.
 Prices come from Yahoo, about 15 minutes late, or from IBKR while live.py runs on the owner's computer.
@@ -32,7 +32,8 @@ log = logging.getLogger(__name__)
 NEW_YORK = ZoneInfo("America/New_York")
 YAHOO_NAMES = {"SPX": "^SPX", "XSP": "^XSP"}
 PRICE_EVERY = timedelta(minutes=14)
-AT_ONCE = 70  # Yahoo refuses further requests after about 1,000 in a short time
+AT_ONCE = 120  # Yahoo refuses further requests after about 1,000 in a short time, and one symbol needs 2 to 4
+OPTIONS_EVERY = timedelta(minutes=50)
 IBKR_LASTS = timedelta(minutes=20)  # Yahoo does not replace a price from IBKR that is newer than this
 YEAR = 252
 # Best first: the typical bid-ask spread in percent, and the open contracts, that each number of bars needs.
@@ -185,26 +186,36 @@ def _options(market: YahooMarket, symbol: str) -> dict[str, Any]:
 
 
 def measure(db: Session, now: datetime, symbols: Iterable[str] | None = None, limit: int = AT_ONCE) -> int:
-    """Measure the symbols that waited longest, if not measured today. Returns how many were done."""
+    """Measure the symbols that waited longest. Returns how many were done.
+
+    IV and liquidity change all day and are measured about every hour. Candles and dates need it once a day.
+    """
     config, infos = strategy(), screener_symbols()
     today = now.astimezone(NEW_YORK).date()
-    last = {s: d or date.min for s, d in db.execute(select(ScreenerRow.symbol, ScreenerRow.measured_on))}
-    waiting = sorted((s for s in symbols or infos if last.get(s, date.min) < today),
-                     key=lambda s: last.get(s, date.min))[:limit]
+    tried = {s: (day, at or "") for s, day, at in db.execute(select(
+        ScreenerRow.symbol, ScreenerRow.measured_on, ScreenerRow.daily["options_at"].as_string()))}
+    old = (now - OPTIONS_EVERY).isoformat()
+    waiting = sorted((s for s in symbols or infos if tried.get(s, (None, ""))[1] < old),
+                     key=lambda s: tried.get(s, (None, ""))[1])[:limit]
     if not waiting:
         return 0
-    market = YahooMarket([yahoo_name(s) for s in waiting], {}, config["benchmark"],
+    first_today = {s for s in waiting if tried.get(s, (None, ""))[0] != today}
+    market = YahooMarket([yahoo_name(s) for s in waiting if s in first_today], {}, config["benchmark"],
                          config["pricing"]["risk_free_rate"], now)
     benchmark = market.bars(config["benchmark"])
     ranges = iv_ranges(db, today, config["screener"]["min_iv_history_days"])
 
     def one(symbol: str) -> tuple[str, dict[str, Any], dict[str, Any]]:
+        base: dict[str, Any] = {"options_at": now.isoformat()}
+        if symbol not in first_today:
+            base |= _options(market, symbol)
+            market.forget(yahoo_name(symbol))
+            return symbol, base, {}
         bars = market.bars(yahoo_name(symbol))
-        base: dict[str, Any] = {}
         if bars is not None and benchmark is not None and len(bars) > 1:
-            base = {"closes": [round(float(c), 3) for c in bars.close[-YEAR - 10:]],
-                    "last_day": bars.days[-1].isoformat(), "techs": technicals(bars),
-                    "beta": round(volatility.beta(bars.close, benchmark.close), 2) if len(bars) > 60 else None}
+            base |= {"closes": [round(float(c), 3) for c in bars.close[-YEAR - 10:]],
+                     "last_day": bars.days[-1].isoformat(), "techs": technicals(bars),
+                     "beta": round(volatility.beta(bars.close, benchmark.close), 2) if len(bars) > 60 else None}
         events = market.events(yahoo_name(symbol)) if infos[symbol]["kind"] == "stock" else None
         dates = {"earnings": events.earnings.isoformat() if events and events.earnings else None,
                  "ex_dividend": events.ex_dividend.isoformat() if events and events.ex_dividend else None}

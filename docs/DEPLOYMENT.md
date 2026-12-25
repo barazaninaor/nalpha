@@ -6,7 +6,7 @@
 | API | Render, from `render.yaml` | Free. Sleeps when idle, so the first request can take a minute |
 | Trading runs | GitHub Actions, every 30 minutes in New York market hours | Free for public repositories. GitHub may delay or skip a start, so it is asked every 10 minutes, and the web server on Render also starts runs while it is awake. Whichever comes first runs, the other skips |
 | Bot trial | The same two starters. One look a day from 2:00pm to 2:30pm New York, settled from 4:30pm or on the next trading day | Free |
-| Screener | GitHub Actions, every 15 minutes in market hours: new prices, and full measurements of 70 symbols a run. The web server also refreshes prices while it is awake | Free |
+| Screener | GitHub Actions, every 15 minutes in market hours: new prices, and IV and option liquidity of 120 symbols a run, so each symbol is measured about every hour. The web server also refreshes prices while it is awake | Free |
 | Database | Neon PostgreSQL | Free |
 
 ## One-time setup

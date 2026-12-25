@@ -87,7 +87,7 @@ class Market:
     today, is_open = date(2026, 12, 28), True
 
     def __init__(self, *_):
-        self.forgotten = []
+        pass
 
     def bars(self, name):
         return None if name == "AA" else make_bars(wave(400, 0.001), end=date(2026, 12, 24))
@@ -108,7 +108,7 @@ class Market:
         return Events(date(2027, 1, 21), date(2027, 1, 5))
 
     def forget(self, name):
-        self.forgotten.append(name)
+        pass
 
 
 def test_measuring_runs_once_a_day_and_keeps_old_values_when_data_is_missing(db, monkeypatch):
@@ -121,7 +121,21 @@ def test_measuring_runs_once_a_day_and_keeps_old_values_when_data_is_missing(db,
     assert good.daily["ex_dividend"] == "2027-01-05"
     assert poor.daily["liquidity"] == 4 and poor.measured_on is None
     assert db.get(IvHistory, ("A", date(2026, 12, 28))).iv == 0.35
-    assert screen.measure(db, NOON, ["A"]) == 0
+    assert screen.measure(db, NOON + timedelta(minutes=30), ["A"]) == 0  # too early
+
+
+def test_options_are_measured_again_during_the_day_but_candles_are_not(db, monkeypatch):
+    monkeypatch.setattr(screen, "YahooMarket", Market)
+    screen.measure(db, NOON, ["A"])
+    monkeypatch.setattr(Market, "iv", lambda self, name: 0.50)
+    monkeypatch.setattr(Market, "events", None)  # asking again would fail
+    asked = []
+    monkeypatch.setattr(Market, "__init__", lambda self, names, *_: asked.extend(names))
+    before = dict(db.get(ScreenerRow, "A").daily)
+    assert screen.measure(db, NOON + timedelta(hours=1), ["A"]) == 1
+    after = db.get(ScreenerRow, "A").daily
+    assert after["iv"] == 0.50 and after["closes"] == before["closes"] and asked == []
+    assert after["ex_dividend"] == "2027-01-05"
 
 
 class Tws:

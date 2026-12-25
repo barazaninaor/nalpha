@@ -1,4 +1,4 @@
-# New prices for the Screener page, and daily measurements of a group of symbols on each run. No secrets or holdings are printed.
+# New prices for the Screener page, and option measurements of a group of symbols on each run. No secrets or holdings are printed.
 name: Screener
 on:
   schedule:
