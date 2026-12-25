@@ -156,7 +156,7 @@ def log_in(client):
 
 def test_every_route_needs_login(client):
     for url in ("/dashboard", "/positions", "/orders", "/cycles", "/cycles/1", "/scanner", "/backtests", "/bots",
-                "/trial", "/strategy"):
+                "/trial", "/strategy", "/screener", "/options/SPY", "/options/SPY/2027-01-29"):
         assert client.get(url).status_code == 401
         assert client.get(url, headers={"Authorization": "Bearer nonsense"}).status_code == 401
     assert client.post("/halt", json={"halted": True}).status_code == 401

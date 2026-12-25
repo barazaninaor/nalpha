@@ -3,6 +3,7 @@ import { Layout } from './components/Layout'
 import { Agents } from './pages/Agents'
 import { Backtest } from './pages/Backtest'
 import { Bots } from './pages/Bots'
+import { Calculator } from './pages/Calculator'
 import { Dashboard } from './pages/Dashboard'
 import { Home } from './pages/Home'
 import { Login } from './pages/Login'
@@ -22,6 +23,7 @@ export const App = () => (
         <Route element={<RequireLogin />}>
           <Route path="dashboard" element={<Dashboard />} />
           <Route path="screener" element={<Screener />} />
+          <Route path="calculator" element={<Calculator />} />
           <Route path="scanner" element={<Scanner />} />
           <Route path="portfolio" element={<Portfolio />} />
           <Route path="agents" element={<Agents />} />

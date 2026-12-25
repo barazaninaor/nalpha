@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from nalpha import trial
+from nalpha import chain, trial
 from nalpha.agents import performance
 from nalpha.agents.position_manager import PositionManager
 from nalpha.api.auth import current_user, get_db, login
@@ -223,6 +223,22 @@ def screener(db: Session = Depends(get_db)) -> dict[str, Any]:
     newest = max((f.priced_at for f in found), default=None)
     source = Counter(f.source for f in found).most_common(1)[0][0] if found else None
     return {"updated_at": newest, "source": source, "rows": [f.row for f in found]}
+
+
+@api.get("/options/{symbol}")
+def option_dates(symbol: str) -> list[str]:
+    try:
+        return chain.expirations(symbol)
+    except chain.NoOptions as error:
+        raise HTTPException(404, str(error)) from error
+
+
+@api.get("/options/{symbol}/{expiration}")
+def option_board(symbol: str, expiration: date) -> dict[str, Any]:
+    try:
+        return chain.board(symbol, expiration)
+    except chain.NoOptions as error:
+        raise HTTPException(404, str(error)) from error
 
 
 @api.get("/strategy")

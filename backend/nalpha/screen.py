@@ -93,6 +93,7 @@ def build_row(symbol: str, info: dict[str, Any], daily: dict[str, Any], quote: d
     if price and low and high and high > low:
         position = round(100 * min(max((price - low) / (high - low), 0), 1))
     rsi = float(indicators.rsi(pd.Series(closes), 14).iloc[-1]) if len(closes) > 30 else math.nan
+    recent = [volatility.realized_vol(np.array(closes), days) for days in (20, 60)]
     return {
         "symbol": symbol, "name": quote.get("name") or symbol, "group": info["group"], "kind": info["kind"],
         "bot": info["bot"], "last": price,
@@ -101,6 +102,7 @@ def build_row(symbol: str, info: dict[str, Any], daily: dict[str, Any], quote: d
         "liquidity": daily.get("liquidity"), "spread_pct": daily.get("spread_pct"), "beta": daily.get("beta"),
         "iv": round(100 * iv, 1) if iv else None,
         "iv_rank": round(volatility.iv_rank(np.array(ivs), iv)) if iv and ivs else None,
+        "realized": round(50 * sum(recent), 1) if None not in recent else None,  # percent a year, like IV
         "rsi": round(rsi) if math.isfinite(rsi) else None, "techs": daily.get("techs"),
         "m3": change(closes, YEAR // 4), "m6": change(closes, YEAR // 2), "m12": change(closes, YEAR),
         "range52": position,

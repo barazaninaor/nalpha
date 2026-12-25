@@ -96,7 +96,7 @@ export type BacktestRun = {
 export type ScreenerRow = {
   symbol: string; name: string; group: string; kind: string; bot: boolean
   last: number | null; today_pct: number | null; month: number[]
-  liquidity: number | null; spread_pct: number | null; beta: number | null; iv: number | null; iv_rank: number | null
+  liquidity: number | null; spread_pct: number | null; beta: number | null; iv: number | null; realized?: number | null; iv_rank: number | null
   rsi: number | null; techs: [number, number, number] | null
   m3: number | null; m6: number | null; m12: number | null; range52: number | null
   earnings: string | null; ex_dividend: string | null

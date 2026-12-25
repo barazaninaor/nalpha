@@ -51,7 +51,7 @@ def test_a_row_uses_the_newest_price():
     quote = {"price": 121.0, "previous": 110.0, "low52": 100.0, "high52": 142.0, "day": "2026-12-28"}
     row = screen.build_row("X", INFO, daily, quote)
     assert (row["today_pct"], row["m12"], row["range52"], row["iv_rank"]) == (10.0, 21.0, 50, 50)
-    assert row["month"][-2:] == [110.0, 121.0]
+    assert row["month"][-2:] == [110.0, 121.0] and row["realized"] > 0
     same_day = screen.build_row("X", INFO, daily, quote | {"day": "2026-12-24"})
     assert same_day["month"][-2:] == [100.0, 121.0]
     assert screen.build_row("X", INFO, daily, quote | {"iv": 0.44})["iv_rank"] == 100  # a new high of the year

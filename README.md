@@ -31,6 +31,7 @@ The Screener page is for decisions you make yourself. The system does not act on
 
 - **489 symbols** with price, day change, option liquidity, beta, IV Rank, RSI, a count of 26 technical rules, returns, and earnings and ex-dividend dates. Filters, presets, sorting by any column, and a watchlist.
 - **Three checklists** on top, one per course track: understand the trade, enter it in seven steps, manage and exit. Select a symbol and the steps that data can answer are filled in.
+- **Calculator:** enter your portfolio and a trade. It fills in real option prices and shows the largest position, the chances, the average result after costs, and what fails. The math is tested in `frontend/tests`.
 - The system itself still trades only the 151 symbols of `strategy.yaml`. The other 338 are in [`backend/config/symbols.yaml`](backend/config/symbols.yaml). No backtest covers them, and leveraged and volatility funds do not suit its rules.
 - IV Rank needs 200 days of IV history. A symbol without it shows an empty cell until IBKR has been connected once.
 
