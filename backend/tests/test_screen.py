@@ -127,13 +127,14 @@ def test_measuring_runs_once_a_day_and_keeps_old_values_when_data_is_missing(db,
 class Tws:
     """Answers like TWS, and records every request, to prove that nothing else is asked."""
     def __init__(self, kind=1):
-        self.kind, self.asked, self.cancelled = kind, [], 0
+        self.kind, self.asked, self.cancelled, self.most = kind, [], 0, 0
 
     def reqMarketDataType(self, kind):
-        assert kind == 3
+        assert kind == 1
 
     def reqMktData(self, contract, ticks, snapshot, regulatory):
         self.asked.append(contract)
+        self.most = max(self.most, len(self.asked) - self.cancelled)
         price = float("nan") if contract == "AA" else 50.0
         return SimpleNamespace(last=price, marketPrice=lambda: price, close=49.0, impliedVolatility=0.25,
                                low52week=40.0, high52week=60.0, marketDataType=self.kind)
@@ -145,19 +146,25 @@ class Tws:
         self.cancelled += 1
 
 
-def test_ibkr_prices_are_read_in_groups_and_marked_when_late():
+def test_live_ibkr_prices_are_read_in_small_groups():
     contracts = {s: s for s in list(screener_symbols())[:200]} | {"AA": "AA"}
     tws = Tws()
-    found, real_time = live.read_quotes(tws, contracts, date(2026, 12, 28))
-    assert real_time and "AA" not in found and tws.cancelled == len(contracts) == len(tws.asked)
+    assert live.has_live_prices(tws, "SPY") and tws.most == 1
+    found = live.read_quotes(tws, contracts, date(2026, 12, 28))
+    assert "AA" not in found and tws.cancelled == len(contracts) + 1 == len(tws.asked)
+    assert tws.most <= 40  # leaves room for the owner's own windows in TWS
     assert found["SPY"]["iv"] == 0.25 and found["SPY"]["high52"] == 60.0
-    assert live.read_quotes(Tws(kind=3), contracts, date(2026, 12, 28))[1] is False
+
+
+def test_late_ibkr_prices_are_never_requested_in_bulk():
+    tws = Tws(kind=3)
+    assert not live.has_live_prices(tws, "SPY") and tws.asked == ["SPY"] and tws.cancelled == 1
 
 
 def test_the_page_names_the_source_of_most_prices(db):
     from nalpha.api.main import screener
     assert screener(db) == {"updated_at": None, "source": None, "rows": []}
-    for symbol, source, minutes in (("A", "yahoo", 5), ("AA", "yahoo", 5), ("AAL", "ibkr_late", 0)):
+    for symbol, source, minutes in (("A", "yahoo", 5), ("AA", "yahoo", 5), ("AAL", "ibkr", 0)):
         db.add(ScreenerRow(symbol=symbol, source=source, daily={}, quote={}, row={"symbol": symbol},
                            priced_at=NOON - timedelta(minutes=minutes)))
     db.commit()

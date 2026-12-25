@@ -34,7 +34,7 @@ The Screener page is for decisions you make yourself. The system does not act on
 - The system itself still trades only the 151 symbols of `strategy.yaml`. The other 338 are in [`backend/config/symbols.yaml`](backend/config/symbols.yaml). No backtest covers them, and leveraged and volatility funds do not suit its rules.
 - IV Rank needs 200 days of IV history. A symbol without it shows an empty cell until IBKR has been connected once.
 
-**Prices.** In the cloud they come from Yahoo, about 15 minutes late. For IBKR prices, open TWS on your computer and double-click `nalpha-live.bat`. It is read-only, updates every 15 minutes, and loads missing IV history. Without a market data subscription IBKR sends prices 15 minutes late too, and the page says which kind it shows. If the same user is logged in to IBKR elsewhere, TWS sends few prices or none, and the Yahoo ones stay.
+**Prices.** In the cloud they come from Yahoo, about 15 minutes late. With TWS open on your computer, double-click `nalpha-live.bat`. It is read-only and loads missing IV history. If the login has a live data subscription and is not used elsewhere at the same time, it also brings live prices every 15 minutes. Otherwise the Yahoo prices stay, because IBKR's free prices are just as late.
 
 ## Backtest, January 2023 to December 2026
 

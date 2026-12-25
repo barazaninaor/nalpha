@@ -143,7 +143,7 @@ def save(db: Session, quotes: dict[str, dict[str, Any]], source: str, now: datet
     """Write new prices. A price from IBKR is kept while it is fresh."""
     infos, saved = screener_symbols(), 0
     for stored in db.scalars(select(ScreenerRow).where(ScreenerRow.symbol.in_(list(quotes)))):
-        if source == "yahoo" and stored.source.startswith("ibkr") and age(stored.priced_at, now) < IBKR_LASTS:
+        if source == "yahoo" and stored.source == "ibkr" and age(stored.priced_at, now) < IBKR_LASTS:
             continue
         if stored.symbol not in infos or not clean(quotes[stored.symbol].get("price")):
             continue

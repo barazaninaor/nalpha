@@ -7,7 +7,7 @@ import { clearOf, daysTo, isIdea, useStored } from '../screener'
 import type { ScreenerData, ScreenerRow } from '../types'
 
 const HEAD = ['Symbol', '1M', 'Last', 'Today', 'Liquidity', 'Beta', 'IV Rank', 'RSI', 'Techs', '3M', '6M', '12M', '52w Range', 'Earnings', 'Ex-Div']
-const SOURCE = { ibkr: 'Live prices from IBKR', ibkr_late: 'Prices from IBKR, 15 minutes late', yahoo: 'Prices from Yahoo, about 15 minutes late' }
+const SOURCE = { ibkr: 'Live prices from IBKR', yahoo: 'Prices from Yahoo, about 15 minutes late' }
 
 type Rule = [name: string, test: (row: ScreenerRow) => boolean]
 const inside = (value: number | null, low: number, high: number) => value !== null && value >= low && value <= high

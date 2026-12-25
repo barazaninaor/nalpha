@@ -24,7 +24,7 @@ GitHub disables scheduled workflows after 60 days without repository activity. R
 
 1. In TWS: Global Configuration > API > Settings, enable socket clients. Keep "Read-Only API" on.
 2. Check that `IB_PORT` in `.env` matches the port shown there.
-3. Double-click `nalpha-live.bat` and leave the window open. It waits for TWS, then updates every 15 minutes.
+3. Double-click `nalpha-live.bat` and leave the window open. It waits for TWS, loads IV history, and brings live prices if the login has them.
 
 ## IBKR paper trading (optional, home computer only)
 

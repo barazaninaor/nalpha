@@ -209,7 +209,7 @@ class ScreenerRow(Base):
     symbol: Mapped[str] = mapped_column(String(12), primary_key=True)
     measured_on: Mapped[date | None] = mapped_column(Date)  # last day of the slow measurements
     priced_at: Mapped[datetime | None]
-    source: Mapped[str] = mapped_column(String(12))  # yahoo, ibkr, ibkr_late
+    source: Mapped[str] = mapped_column(String(12))  # yahoo or ibkr
     daily: Mapped[dict[str, Any]]  # closes, technical rules, option liquidity, IV and dates
     quote: Mapped[dict[str, Any]]  # the newest price
     row: Mapped[dict[str, Any]]    # what the page shows, built from the two above

@@ -101,4 +101,4 @@ export type ScreenerRow = {
   m3: number | null; m6: number | null; m12: number | null; range52: number | null
   earnings: string | null; ex_dividend: string | null
 }
-export type ScreenerData = { updated_at: string | null; source: 'yahoo' | 'ibkr' | 'ibkr_late' | null; rows: ScreenerRow[] }
+export type ScreenerData = { updated_at: string | null; source: 'yahoo' | 'ibkr' | null; rows: ScreenerRow[] }
