@@ -156,7 +156,7 @@ def log_in(client):
 
 def test_every_route_needs_login(client):
     for url in ("/dashboard", "/positions", "/orders", "/cycles", "/cycles/1", "/scanner", "/backtests", "/bots",
-                "/strategy"):
+                "/trial", "/strategy"):
         assert client.get(url).status_code == 401
         assert client.get(url, headers={"Authorization": "Bearer nonsense"}).status_code == 401
     assert client.post("/halt", json={"halted": True}).status_code == 401
@@ -170,7 +170,8 @@ def test_login_is_throttled(client):
 
 def test_pages_work_empty_and_after_a_cycle(client, db, config, market):
     headers = log_in(client)
-    pages = ("/dashboard", "/positions", "/orders", "/cycles", "/scanner", "/backtests", "/bots", "/strategy")
+    pages = ("/dashboard", "/positions", "/orders", "/cycles", "/scanner", "/backtests", "/bots", "/trial",
+             "/strategy")
     assert all(client.get(p, headers=headers).status_code == 200 for p in pages)
     cycle = service.run_cycle(db, "manual", market, SimulatorBroker(config))
     assert all(client.get(p, headers=headers).status_code == 200 for p in pages)
@@ -249,7 +250,7 @@ def test_the_web_server_clock_runs_only_when_needed(db, monkeypatch):
     visits, runs, release = [], [], threading.Event()
     monkeypatch.setattr(clock.urllib.request, "urlopen",
                         lambda url, timeout: visits.append(url) or nullcontext(type("Reply", (), {"read": bytes})))
-    monkeypatch.setattr(clock, "run_once", lambda: runs.append(1) or release.wait(5))
+    monkeypatch.setattr(clock, "run_all", lambda commands: runs.append(commands) or release.wait(5))
     monkeypatch.setattr(clock, "session", lambda: nullcontext(db))
     assert not clock.tick("https://x", datetime(2026, 12, 26, 16, 0, tzinfo=UTC))  # Saturday: may sleep
     assert not visits
@@ -258,9 +259,14 @@ def test_the_web_server_clock_runs_only_when_needed(db, monkeypatch):
     now = datetime(2026, 12, 28, 15, 0, tzinfo=UTC)
     assert clock.tick("https://x", now) and len(runs) == 1
     assert not clock.tick("https://x", now + timedelta(minutes=10))  # still running: visit only
-    assert len(visits) == 3 and len(runs) == 1
+    assert len(visits) == 3 and runs == [[["cycle", "--trigger", "schedule"]]]
     release.set()
     db.add(Cycle(day=now.date(), status="done", trigger="schedule", broker="simulator",
                  started_at=now, summary={}))
     db.commit()
     assert not clock.tick("https://x", now + timedelta(minutes=20)) and len(runs) == 1
+    monkeypatch.setattr(clock, "waiting", lambda db, now: True)
+    for thread in threading.enumerate():
+        if thread.name == clock.RUN:
+            thread.join(5)
+    assert clock.tick("https://x", now + timedelta(minutes=20)) and runs[-1] == [["trial"]]

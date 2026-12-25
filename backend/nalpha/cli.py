@@ -93,6 +93,12 @@ def cycle(args: argparse.Namespace) -> None:
     print(f"Cycle {done.id} finished. Market open: {done.market_open}")
 
 
+def trial(_: argparse.Namespace) -> None:
+    from nalpha.trial import run
+    with session() as db:
+        print(f"Bot trial: {run(db)}")
+
+
 def backfill_iv(_: argparse.Namespace) -> None:
     from nalpha.data.ibkr_data import fetch_iv_history
     from nalpha.service import store_iv
@@ -154,6 +160,8 @@ def main() -> None:
     one = commands.add_parser("cycle", help="run one trading cycle")
     one.add_argument("--trigger", default="manual", choices=["manual", "schedule"])
     one.set_defaults(run=cycle)
+    commands.add_parser("trial", help="open or settle today's trade of the bot trial, if it is time").set_defaults(
+        run=trial)
     fill = commands.add_parser("backfill-iv", help="load 5 years of IV from TWS (read-only)")
     fill.set_defaults(run=backfill_iv)
     volume = commands.add_parser("option-volume", help="measure option volume, for all or the named symbols")

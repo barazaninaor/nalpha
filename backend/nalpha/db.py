@@ -186,6 +186,23 @@ class EquitySnapshot(Base):
     vega: Mapped[float] = mapped_column(Money)
 
 
+class TrialTrade(Base):
+    """One decision a day of the separate bot trial. It is not part of the portfolio."""
+    __tablename__ = "trial_trades"
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    status: Mapped[str] = mapped_column(String(8), index=True)  # open, closed, skipped
+    decided_at: Mapped[datetime]
+    reason: Mapped[str | None] = mapped_column(String(100))  # why the day was skipped
+    spot: Mapped[float] = mapped_column(Price)
+    vix: Mapped[float] = mapped_column(Float)
+    credit: Mapped[float] = mapped_column(Price)  # per share, after slippage when traded
+    fees: Mapped[float | None] = mapped_column(Money)
+    risk: Mapped[float | None] = mapped_column(Money)
+    legs: Mapped[list[Any]]
+    close: Mapped[float | None] = mapped_column(Price)
+    pnl: Mapped[float | None] = mapped_column(Money)
+
+
 class BacktestRun(Base):
     __tablename__ = "backtest_runs"
     id: Mapped[int] = mapped_column(primary_key=True)

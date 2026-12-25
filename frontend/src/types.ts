@@ -25,6 +25,16 @@ export type BotRun = {
   }
 }
 
+export type TrialDay = {
+  day: string; status: 'open' | 'closed' | 'skipped'; decided_at: string; reason: string | null; spot: number; vix: number
+  credit: number; risk: number | null; close: number | null; pnl: number | null
+  legs: { right: 'C' | 'P'; strike: number; quantity: number; bid: number; ask: number; estimated: boolean }[]
+}
+
+export type Trial = {
+  days: number; trades: number; pnl: number; win_rate: number | null; average_credit: number | null; rows: TrialDay[]
+}
+
 export type Performance = {
   by_regime?: Record<string, Summary>
   overall: Summary | null

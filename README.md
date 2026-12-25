@@ -100,14 +100,22 @@ How to read it:
 
 ## Option Alpha's example bots, April 2023 to December 2026
 
-One contract per trade on 15-minute S&P 500 and VIX1D prices, with modelled option quotes. Rules: [optionalpha.com/examples](https://optionalpha.com/examples). Nalpha does not trade them.
+One contract per trade on 15-minute S&P 500 and VIX1D prices, with modelled option quotes. Rules: [optionalpha.com/examples](https://optionalpha.com/examples). Nalpha does not trade them, except for the trial below.
 
 | Bot | Validator | Trades | Win rate | Result | Worst drawdown |
 |---|---|---|---|---|---|
 | WiFly 1DTE $60 Wide | Rejected | 592 | 63.9% | -$19,516 | $32,647 |
 | Opening Range Breakout | Unproven | 574 | 90.8% | +$1,169 | $8,038 |
 | 1:45pm Sandwich | Supported | 789 | 47.3% | +$20,865 | $3,357 |
+| 1:45pm Sandwich, filtered | Supported | 413 | 56.4% | +$21,622 | $1,806 |
 | Flat Flyer | Rejected | 713 | 21.5% | -$10,935 | $12,588 |
+
+**Live trial since 28 December 2026:** the filtered Sandwich trades one contract a day with virtual money. It has its own record and never touches the portfolio. It stays out on Wednesdays, when VIX is above 20, when the S&P 500 is below its 10-day average, and when the credit is below 95% of the risk. In the backtest it was almost unrelated to the main method (correlation 0.07), which is the reason to try it.
+
+- Free quotes leave out strikes that end in 5. Two of the four prices are therefore estimated from the real quotes on both sides.
+- Free quotes are about 15 minutes old, so it looks from 2:00pm to see the market of 1:45pm. The free servers may miss a day.
+- Entering 15 to 45 minutes later cut the modelled profit by about 30% to 55%, so a late start matters.
+- It will be judged after 100 trades, about a year. Fewer cannot tell skill from luck.
 
 The price model was compared with a backtest that Option Alpha published for a filtered version of the 1:45pm Sandwich. Win rate and average win and loss were close, but the model earned about 50% too much. Read the results above with that in mind.
 

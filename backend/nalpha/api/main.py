@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from nalpha import trial
 from nalpha.agents import performance
 from nalpha.agents.position_manager import PositionManager
 from nalpha.api.auth import current_user, get_db, login
@@ -194,6 +195,11 @@ def backtests(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
 @api.get("/bots")
 def bots(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     return stored_runs(db, bots=True)
+
+
+@api.get("/trial")
+def bot_trial(db: Session = Depends(get_db)) -> dict[str, Any]:
+    return trial.summary(db)
 
 
 @api.get("/strategy")

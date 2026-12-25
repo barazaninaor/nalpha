@@ -6,7 +6,7 @@ The fifth example, Overnight Gamma Scalper, needs historical open interest and c
 """
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time
 from math import sqrt
@@ -163,6 +163,43 @@ def sandwich(days: list[Day], i: int, p: Pricer) -> Trade | None:
     return close_out(legs, credit, p.value(legs, today, SLOTS, 0), 5, today.day, False)
 
 
+SANDWICH_DAYS = (0, 1, 3, 4)  # not Wednesday
+
+
+def moving_average(closes: Sequence[float], price: float, days: int = 10) -> float:
+    """Exponential average that counts the current price as today's close."""
+    average = closes[0]
+    for value in [*closes[1:], price]:
+        average += (value - average) * 2 / (days + 1)
+    return float(average)
+
+
+def sandwich_problem(day: date, vix: float, price: float, average: float, credit: float) -> str | None:
+    """Why the filtered version stays out today. The backtest and the live trial both ask here."""
+    if day.weekday() not in SANDWICH_DAYS:
+        return "No trades on Wednesday"
+    if vix > 20:
+        return "VIX is above 20"
+    if price <= average:
+        return "The S&P 500 is below its 10-day average"
+    if credit < 0.95 * (5 - credit):
+        return "The credit is below 95% of the risk"
+    return None
+
+
+def filtered_sandwich(days: list[Day], i: int, p: Pricer) -> Trade | None:
+    today, at = days[i], slot(time(13, 45))
+    if i < 10:
+        return None
+    price = today.spx[at, 0]
+    legs = fly(grid(price), 10, 5)
+    credit = -p.value(legs, today, at, 0)
+    average = moving_average([d.spx[-1, 3] for d in days[max(0, i - 60):i]], price)
+    if sandwich_problem(today.day, today.vix[at], price, average, credit):
+        return None
+    return close_out(legs, credit, p.value(legs, today, SLOTS, 0), 5, today.day, False)
+
+
 def flat_flyer(days: list[Day], i: int, p: Pricer) -> Trade | None:
     if i == 0:
         return None
@@ -177,10 +214,12 @@ def flat_flyer(days: list[Day], i: int, p: Pricer) -> Trade | None:
     return close_out(legs, credit, p.value(legs, today, SLOTS, 0), 10, today.day, False)
 
 
+FILTERED = "1:45pm Sandwich, filtered"
 BOTS: dict[str, tuple[Callable[[list[Day], int, Pricer], Trade | None], str]] = {
     "WiFly 1DTE $60 Wide": (wifly, "1DTE iron butterfly at 1:30pm, closed at 15% profit"),
     "Opening Range Breakout": (opening_range, "0DTE credit spread after a breakout of the first hour"),
     "1:45pm Sandwich": (sandwich, "0DTE $10 wide iron condor at 1:45pm, held to expiration"),
+    FILTERED: (filtered_sandwich, "The Sandwich only with VIX up to 20, a rising S&P 500 and 95% reward/risk"),
     "Flat Flyer": (flat_flyer, "0DTE iron butterfly at yesterday's close, held to expiration"),
 }
 

@@ -1,8 +1,8 @@
 """Runs the trading cycle from inside the free web server, because GitHub starts scheduled jobs late or not at all.
 
 The free server sleeps after 15 minutes without a visit. Any visit wakes it: the dashboard, or a GitHub start.
-From then until the close it visits its own address every 10 minutes, so it stays awake for the trading day only.
-Free hours are shared by every free Render service of the account (750 a month). This uses about 175 at most.
+From then until 16:45 New York it visits its own address every 10 minutes, so it stays awake for the trading day
+only. Free hours are shared by every free Render service of the account (750 a month). This uses about 205 at most.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 from nalpha.cli import ran_recently, trading_hours
 from nalpha.db import session
+from nalpha.trial import waiting
 
 log = logging.getLogger(__name__)
 EVERY = 600         # seconds between ticks
@@ -24,35 +25,36 @@ LONGEST_RUN = 1500  # seconds: a run is stopped before another machine may treat
 
 
 def awake_hours(now: datetime) -> bool:
-    """From 8:00 New York, so one early visit is enough, until the close."""
+    """From 8:00 New York, so one early visit is enough, until the bot trial has its closing price."""
     local = now.astimezone(ZoneInfo("America/New_York"))
-    return local.weekday() < 5 and time(8) <= local.time() < time(16)
+    return local.weekday() < 5 and time(8) <= local.time() < time(16, 45)
 
 
-def run_once() -> None:
-    """A separate process gives its memory back when it ends. The command itself allows one run at a time."""
-    try:
-        subprocess.run([sys.executable, "-m", "nalpha.cli", "cycle", "--trigger", "schedule"],
-                       timeout=LONGEST_RUN, check=False)
-    except subprocess.TimeoutExpired:
-        log.warning("A trading run took too long and was stopped")
+def run_all(commands: list[list[str]]) -> None:
+    """A separate process gives its memory back when it ends. One after the other, because memory is small."""
+    for command in commands:
+        try:
+            subprocess.run([sys.executable, "-m", "nalpha.cli", *command], timeout=LONGEST_RUN, check=False)
+        except subprocess.TimeoutExpired:
+            log.warning("%s took too long and was stopped", command[0])
 
 
 def tick(address: str, now: datetime) -> bool:
-    """Returns True if a trading run was started."""
+    """Returns True if anything was started."""
     if not awake_hours(now):
         return False
     with urllib.request.urlopen(f"{address}/health", timeout=60) as reply:
         reply.read()
-    if not trading_hours(now):
-        return False
+    commands = []
     with session() as db:
-        if ran_recently(db, now):
-            return False
-    if any(t.name == RUN for t in threading.enumerate()):
+        if waiting(db, now):  # first, because its time window is short
+            commands.append(["trial"])
+        if trading_hours(now) and not ran_recently(db, now):
+            commands.append(["cycle", "--trigger", "schedule"])
+    if not commands or any(t.name == RUN for t in threading.enumerate()):
         return False
     # In its own thread, so a slow run does not stop the visits that keep the server awake.
-    threading.Thread(target=run_once, name=RUN, daemon=True).start()
+    threading.Thread(target=run_all, args=(commands,), name=RUN, daemon=True).start()
     return True
 
 

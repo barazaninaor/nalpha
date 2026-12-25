@@ -36,4 +36,6 @@ jobs:
       - if: steps.ready.outputs.yes
         run: pip install -r requirements.txt
       - if: steps.ready.outputs.yes
+        run: python -m nalpha.cli trial
+      - if: ${{ !cancelled() && steps.ready.outputs.yes }}
         run: python -m nalpha.cli cycle --trigger schedule

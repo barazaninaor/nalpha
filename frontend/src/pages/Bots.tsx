@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useApi } from '../api'
 import { Card, Loading, Table, Title } from '../components/ui'
+import { TrialCard } from '../components/TrialCard'
 import { ValidationCard, Verdict } from '../components/Verdict'
 import { money, percent, shortDate, signedMoney, tone, verdictRank, titleCase } from '../format'
 import type { BotRun } from '../types'
@@ -15,12 +16,13 @@ export const Bots = () => {
   return (
     <>
       <Title note={`Option Alpha's public example bots, tested on the S&P 500 from ${shortDate(run.results.start)} to ${shortDate(run.results.end)}`}>Bots</Title>
+      <TrialCard backtest={data.find((b) => b.name === '1:45pm Sandwich, filtered')} />
       <Card title="Read this first" className="notice">
         <ul>
           <li>Index prices and one-day volatility (VIX1D) are real. Option prices are modelled, and same-day options are sensitive to that.</li>
           <li>One contract per trade. Costs assume $0.05 slippage and $1.30 in fees per leg.</li>
           <li>Overnight Gamma Scalper could not be tested. It needs historical open interest, which is not free.</li>
-          <li>Nalpha does not trade these bots. They are here for research.</li>
+          <li>Nalpha tries only the filtered Sandwich, with virtual money and a separate record. The others are here for research.</li>
         </ul>
       </Card>
       <Card title="Results">
