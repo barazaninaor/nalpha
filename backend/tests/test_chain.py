@@ -51,3 +51,13 @@ def test_unknown_symbols_and_days_are_refused(yahoo):
         chain.expirations("NOPE")
     with pytest.raises(chain.NoOptions):
         chain.board("SPY", date(2020, 1, 17))
+
+
+def test_an_empty_answer_is_an_error_and_is_asked_again(monkeypatch):
+    chain._known.clear()
+    answers = iter([(), ("2027-01-29",)])
+    monkeypatch.setattr(chain.yf, "Ticker", lambda name: type("Yahoo", (), {"options": next(answers)}))
+    with pytest.raises(chain.NoOptions):
+        chain.expirations("AAPL")
+    assert chain.expirations("AAPL") == ["2027-01-29"]
+    chain._known.clear()

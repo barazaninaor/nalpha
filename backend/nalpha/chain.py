@@ -37,7 +37,12 @@ def remember(key: tuple[str, ...], ask: Callable[[], Any], problem: str = PROBLE
 def expirations(symbol: str) -> list[str]:
     if symbol not in screener_symbols():
         raise NoOptions("This symbol is not in the Screener")
-    return remember((symbol,), lambda: list(yf.Ticker(yahoo_name(symbol)).options))
+
+    def ask() -> list[str]:
+        if not (found := list(yf.Ticker(yahoo_name(symbol)).options)):
+            raise LookupError("no expirations")  # sometimes Yahoo sends nothing. Do not remember it
+        return found
+    return remember((symbol,), ask)
 
 
 def board(symbol: str, expiration: date) -> dict[str, Any]:

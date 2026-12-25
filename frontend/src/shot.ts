@@ -5,8 +5,13 @@ export type ShotQuote = {
   right: 'C' | 'P' | null; strike: number
   bid?: number; ask?: number; iv?: number; delta?: number; gamma?: number; theta?: number; vega?: number
 }
-export type ShotLeg = { right: 'C' | 'P'; side: 1 | -1; strike: number; price?: number }
-export type Shot = { quotes: ShotQuote[]; legs: ShotLeg[]; expiration?: string; account: { size?: number; cash?: number } }
+export type ShotLeg = { right: 'C' | 'P'; side: 1 | -1; strike: number; price?: number; contracts?: number }
+/** A strategy on one line, such as "325/335 Bull Put Spread". The strikes go up. */
+export type ShotCombo = { id: 'bull_put' | 'bear_call' | 'call_debit' | 'put_debit' | 'iron_condor' | 'iron_butterfly'; strikes: number[] }
+export type Shot = {
+  quotes: ShotQuote[]; legs: ShotLeg[]; combo?: ShotCombo; expiration?: string; tickers: string[]
+  contracts?: number; limit?: number; account: { size?: number; cash?: number }
+}
 
 type Name = Exclude<keyof ShotQuote, 'right'>
 const NAMES: [RegExp, Name][] = [
@@ -95,15 +100,60 @@ const DATES: [RegExp, (m: RegExpExecArray) => [string, string, string]][] = [
   [/\b([a-z]{3})[a-z]*\.?\s?(\d{1,2})\s?,?\s?['’`‘]?\s?((?:20)?\d\d)\b/i, (m) => [m[3], m[1], m[2]]],
   [/\b(\d{1,2})\s?([a-z]{3})[a-z]*\.?\s?['’`‘]?\s?((?:20)?\d\d)\b/i, (m) => [m[3], m[2], m[1]]],
 ]
-const findDate = (text: string) => {
+const findDate = (text: string, today = new Date()) => {
   for (const [pattern, order] of DATES) {
     const match = pattern.exec(text)
     if (!match) continue
     const [year, month, day] = order(match)
+    // In "Jan 29 57.5 Put" the 57 is a strike and not a year.
+    const ahead = Number(year.slice(-2)) - (today.getFullYear() % 100)
+    if (ahead < -1 || ahead > 5 || /^(\.\d|\s*(?:puts?|calls?|c|p)\b)/i.test(text.slice(match.index + match[0].length))) continue
     const number = /\d/.test(month) ? Number(month) : MONTHS.indexOf(month.toLowerCase()) + 1
     if (number >= 1 && number <= 12 && Number(day) >= 1 && Number(day) <= 31)
       return { day: `${year.length === 2 ? '20' : ''}${year}-${String(number).padStart(2, '0')}-${day.padStart(2, '0')}`, text: match[0] }
   }
+  // "Jan 29" without a year is the next one.
+  const short = new RegExp(`\\b(${MONTHS.join('|')})[a-z]*\\.?\\s?(\\d{1,2})\\b(?!\\.\\d)`, 'i').exec(text)
+  if (!short || Number(short[2]) < 1 || Number(short[2]) > 31) return
+  const end = `-${String(MONTHS.indexOf(short[1].toLowerCase()) + 1).padStart(2, '0')}-${short[2].padStart(2, '0')}`
+  const year = today.getFullYear()
+  return { day: `${year}${end}` >= today.toISOString().slice(0, 10) ? `${year}${end}` : `${year + 1}${end}`, text: short[0] }
+}
+
+const NOT_TICKERS = new Set(['BUY', 'SELL', 'BOT', 'SLD', 'SOLD', 'LONG', 'SHORT', 'PUT', 'CALL', 'PUTS', 'CALLS', 'C', 'P', 'OPT', 'BAG', 'STK', 'LMT', 'MKT', 'LIMIT', 'DAY', 'GTC',
+  'USD', 'SMART', 'OPEN', 'CLOSE', 'BULL', 'BEAR', 'IRON', 'VERTICAL', 'SPREAD', 'CREDIT', 'DEBIT', 'NET', 'BID', 'ASK', 'MID', 'QTY', ...MONTHS.map((m) => m.toUpperCase())])
+const tickersIn = (line: string) => line.split(/\s+/).filter((word) => /^[A-Z]{1,5}$/.test(word) && !NOT_TICKERS.has(word))
+
+const priceIn = (text: string) => {
+  const price = /(?:@|lmt|limit|credit|debit)\s*[-−–]?\s*\$?\s*(\d*\.?\d+)/i.exec(text)?.[1] ?? /(?:^|\s)[-−–]?\$?(\d*\.\d+)\b/.exec(text)?.[1]
+  return price === undefined ? undefined : pointPrice(price)
+}
+/** "SELL 2 ..." before the option, or a signed position such as "-2" anywhere on the line. */
+const countIn = (before: string, all: string) => {
+  const found = /\b(?:buy|sell|bot|bought|sold|sld|long|short)\s+[-+−–]?(\d{1,3})\b(?![./])/i.exec(before)?.[1] ?? /(?:^|\s)[-+−–](\d{1,3})(?=\s|$)/.exec(all)?.[1]
+  return found === undefined || Number(found) < 1 ? undefined : Number(found)
+}
+
+/** One line that names a whole strategy with its strikes. */
+const findCombo = (line: string): { combo: ShotCombo; price?: number; contracts?: number } | undefined => {
+  const rest = line.replace(findDate(line)?.text ?? '\0', ' ')
+  const list = /\b\d{1,5}(?:\.\d+)?(?:\s?\/\s?\d{1,5}(?:\.\d+)?){1,3}(?![\d/])/.exec(rest)
+  if (!list) return
+  const strikes = [...new Set(list[0].split('/').map(Number))].sort((a, b) => a - b)
+  const [put, call] = [/\bputs?\b/i.test(rest), /\bcalls?\b/i.test(rest)]
+  const sold = /\b(sell|sold|sld|short|credit)\b/i.test(rest)
+  const bought = /\b(buy|bot|bought|long|debit)\b/i.test(rest)
+  let id: ShotCombo['id'] | undefined
+  if (/condor/i.test(rest)) id = strikes.length === 4 ? 'iron_condor' : undefined
+  else if (/butterfly/i.test(rest)) id = /iron/i.test(rest) && strikes.length === 3 ? 'iron_butterfly' : undefined
+  else if (strikes.length === 2 && put !== call) {
+    // TWS "buys" a credit spread at a negative price, so the name of the strategy decides before the side does.
+    const up = /\bbull\b/i.test(rest) ? true : /\bbear\b/i.test(rest) ? false : sold !== bought ? sold === put : undefined
+    id = up === undefined ? undefined : put ? (up ? 'bull_put' : 'put_debit') : up ? 'call_debit' : 'bear_call'
+  }
+  if (!id) return
+  return { combo: { id, strikes: id === 'iron_butterfly' ? [strikes[0], strikes[1], strikes[1], strikes[2]] : strikes },
+    price: priceIn(rest.slice(list.index + list[0].length)), contracts: countIn(rest.slice(0, list.index), rest) }
 }
 
 const findLeg = (line: string): ShotLeg | undefined => {
@@ -114,8 +164,8 @@ const findLeg = (line: string): ShotLeg | undefined => {
   const sold = /\b(sell|sold|sld|short)\b|(^|\s)[-−–]\d+\b/i.test(rest)
   if (!sold && !/\b(buy|bot|bought|long)\b|(^|\s)\+\d+\b/i.test(rest)) return
   const after = rest.slice(option.index + option[0].length)
-  const price = /(?:@|lmt|limit)\s*\$?(\d*\.?\d+)/i.exec(after)?.[1] ?? /(?:^|\s)\$?(\d*\.\d+)\b/.exec(after)?.[1]
-  return { right: option[2][0].toUpperCase() as 'C' | 'P', side: sold ? -1 : 1, strike, price: price === undefined ? undefined : pointPrice(price) }
+  const [price, contracts] = [priceIn(after), countIn(rest.slice(0, option.index), rest)]
+  return { right: option[2][0].toUpperCase() as 'C' | 'P', side: sold ? -1 : 1, strike, price, ...(contracts && { contracts }) }
 }
 
 const amount = (text: string, names: RegExp[]) => {
@@ -130,8 +180,16 @@ export const readShot = (lines: Word[][]): Shot => {
   const texts = lines.map((line) => line.map((w) => w.text).join(' '))
   const text = texts.join('\n')
   const quotes = chain(lines)
+  const combos = quotes.length ? [] : texts.flatMap((line) => findCombo(line) ?? [])
+  const whole = combos.length === 1 ? combos[0] : undefined
+  const legs = quotes.length || whole ? [] : texts.flatMap((line) => findLeg(line) ?? [])
+  const traded = texts.filter((line) => (whole ? findCombo(line) : findLeg(line)))
+  const counts = new Set(legs.map((l) => l.contracts))
+  const net = /(?:limit\s*price|net\s*(?:credit|debit|price))[^\d\n]{0,12}(\d*\.?\d+)/i.exec(texts.filter((line) => !traded.includes(line)).join('\n'))?.[1]
   return {
-    quotes, legs: quotes.length ? [] : texts.flatMap((line) => findLeg(line) ?? []), expiration: findDate(text)?.day,
+    quotes, legs, combo: whole?.combo, expiration: findDate(text)?.day, tickers: traded.flatMap(tickersIn),
+    contracts: whole ? whole.contracts : counts.size === 1 ? [...counts][0] : undefined,
+    limit: whole?.price ?? (net === undefined || quotes.length ? undefined : pointPrice(net)),
     account: {
       size: amount(text, [/net\s*liq\w*(?:\s*value)?/, /account\s*value/]),
       cash: amount(text, [/available\s*funds/, /settled\s*cash/, /total\s*cash(?:\s*(?:value|balance))?/, /\bcash(?:\s*(?:value|balance))?/]),

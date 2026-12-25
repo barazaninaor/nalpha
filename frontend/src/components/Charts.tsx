@@ -27,7 +27,7 @@ const Candles = ({ name, picture }: { name: string; picture: Picture }) => {
       .setData(candles.map(([time, open, , , close, volume]) => ({ time: time as Time, value: volume, color: `${close >= open ? UP : DOWN}70` })))
     chart.priceScale('volume').applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } })
     for (const [title, level] of levels)
-      price.createPriceLine({ price: level, title, color: title === 'Support' ? UP : DOWN, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true })
+      price.createPriceLine({ price: level, color: title === 'Support' ? UP : DOWN, lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: true })
     chart.timeScale().fitContent()
     return () => chart.remove()
   }, [picture])
@@ -46,7 +46,7 @@ const Signals = ({ title, score, items }: { title: string; score: number; items:
 export const Charts = ({ data }: { data: ChartData }) => (
   <>
     <div className="pair"><Candles name="Weekly" picture={data.weekly} /><Candles name="Daily" picture={data.daily} /></div>
-    <p className="legend"><i style={{ background: FAST }} /> 50-candle average <i style={{ background: SLOW }} /> 200-candle average. Dotted lines are support and resistance. Completed candles only.</p>
+    <p className="legend"><i style={{ background: FAST }} /> 50-candle average <i style={{ background: SLOW }} /> 200-candle average. Dotted lines are support (green) and resistance (red). Completed candles only.</p>
   </>
 )
 

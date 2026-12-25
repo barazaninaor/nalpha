@@ -205,7 +205,12 @@ main:has(.screener) { max-width: 1600px; }
 .shot p { margin: 0; }
 .shot p[role=status]:empty { display: none; }
 .shot label { padding: 5px 14px; font-size: 14px; }
-.shot input { display: none; }
+.shot input[type=file] { display: none; }
+.shot.over { border-style: solid; background: rgb(88 166 255 / 14%); }
+.order { flex-basis: 100%; min-width: 0; padding-top: 12px; border-top: 1px solid var(--line); }
+.order > p { margin: 8px 0; }
+.order .filters label { padding: 0; }
+.order .verdict { margin: 0; }
 .window { width: min(1360px, 97vw); max-width: none; height: 95vh; max-height: none; padding: 0; border: 1px solid #6e7681; border-radius: 10px; background: var(--bg); color: var(--text); }
 .window[open] { display: flex; flex-direction: column; }
 .window::backdrop { background: rgb(0 0 0 / 72%); }

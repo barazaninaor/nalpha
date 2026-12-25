@@ -41,9 +41,10 @@ test('the legs of an order or a position, with its expiration', () => {
   const shot = readShot(lines(`
  SELL 1 AAPL Jan29'27 335 PUT @ 4.92
  BUY 1 AAPL Jan29'27 325 PUT LMT 3.07`))
-  assert.deepEqual(shot.legs, [{ right: 'P', side: -1, strike: 335, price: 4.92 }, { right: 'P', side: 1, strike: 325, price: 3.07 }])
+  assert.deepEqual(shot.legs, [{ right: 'P', side: -1, strike: 335, price: 4.92, contracts: 1 }, { right: 'P', side: 1, strike: 325, price: 3.07, contracts: 1 }])
+  assert.deepEqual([shot.tickers, shot.contracts, shot.limit], [['AAPL', 'AAPL'], 1, undefined])
   assert.equal(shot.expiration, '2027-01-29')
-  assert.deepEqual(readShot(lines('AAPL 20270129 335.5 C  -2  4.10')).legs, [{ right: 'C', side: -1, strike: 335.5, price: 4.1 }])
+  assert.deepEqual(readShot(lines('AAPL 20270129 335.5 C  -2  4.10')).legs, [{ right: 'C', side: -1, strike: 335.5, price: 4.1, contracts: 2 }])
   assert.equal(readShot(lines('29 JAN 27  something')).expiration, '2027-01-29')
 })
 
@@ -56,6 +57,31 @@ test('account totals', () => {
 })
 
 test('other pictures give nothing', () => {
-  assert.deepEqual(readShot(lines('hello world 12 34')), { quotes: [], legs: [], expiration: undefined, account: { size: undefined, cash: undefined } })
+  const { combo, contracts, limit, tickers, ...rest } = readShot(lines('hello world 12 34'))
+  assert.deepEqual([combo, contracts, limit, tickers], [undefined, undefined, undefined, []])
+  assert.deepEqual(rest, { quotes: [], legs: [], expiration: undefined, account: { size: undefined, cash: undefined } })
   assert.deepEqual(['1,234.50', '−0.3O', '.45', '23%', 'abc', '1.2.3', '-'].map(toNumber), [1234.5, -0.3, 0.45, 23, undefined, undefined, undefined])
+})
+
+test('a whole strategy on one line, with contracts, limit and date', () => {
+  const read = (text) => { const s = readShot(lines(text)); return [s.combo?.id, s.combo?.strikes, s.contracts, s.limit, s.expiration, s.tickers] }
+  assert.deepEqual(read("BUY 2 NFLX Jan29'27 57.5/62 Bull Put Spread LMT -1.35"), ['bull_put', [57.5, 62], 2, 1.35, '2027-01-29', ['NFLX']])
+  assert.deepEqual(read("SELL 3 NFLX Jan2927 70/75 Call Vertical @ 110"), ['bear_call', [70, 75], 3, 1.1, '2027-01-29', ['NFLX']])
+  assert.deepEqual(read("BUY 1 NFLX Jan29'27 70/75 Call Vertical\nLimit Price 2.05"), ['call_debit', [70, 75], 1, 2.05, '2027-01-29', ['NFLX']])
+  assert.deepEqual(read("BUY 1 NFLX Jan29'27 62/57.5 Bear Put Spread"), ['put_debit', [57.5, 62], 1, undefined, '2027-01-29', ['NFLX']])
+  assert.deepEqual(read("SELL 1 NFLX Jan29'27 55/60/70/75 Iron Condor 1.80").slice(0, 4), ['iron_condor', [55, 60, 70, 75], 1, 1.8])
+  assert.deepEqual(read("SELL 1 NFLX Jan29'27 55/65/75 Iron Butterfly 4.80").slice(0, 2), ['iron_butterfly', [55, 65, 65, 75]])
+  assert.equal(read('NFLX 70/75 Call')[0], undefined) // no side and no name
+  assert.equal(read('12/25/2026 Put')[0], undefined)
+})
+
+test('legs with a date without a year, different contracts, and a net price on its own line', () => {
+  const shot = readShot(lines(`
+ Sell 2 NFLX Jan 29 62 Put
+ Buy 2 NFLX Jan 29 57.5 Put
+ Net Credit 1.35`))
+  assert.match(shot.expiration, /^20\d\d-01-29$/)
+  assert.deepEqual([shot.legs.map((l) => [l.side, l.strike]), shot.contracts, shot.limit], [[[-1, 62], [1, 57.5]], 2, 1.35])
+  assert.equal(readShot(lines('Buy 1 F Jan 29 28 Put')).legs[0].strike, 28)
+  assert.equal(readShot(lines('SELL 2 F JAN 29 12 PUT\nBUY 1 F JAN 29 10 PUT')).contracts, undefined)
 })

@@ -3,7 +3,7 @@ import { request } from '../api'
 import { dateTime, money, shortDate, titleCase } from '../format'
 import { ACTIVE, useOrders, type IbkrState, type Order } from '../ibkr'
 import { STRATEGIES, type Leg, type StrategyId } from '../trade'
-import { Card, Table } from './ui'
+import { Table } from './ui'
 
 const STATUS: Record<string, [name: string, tone: string]> = {
   waiting: ['Waiting for TWS', ''], sending: ['Sending', ''], working: ['Working in TWS', 'accent'], filled: ['Filled', 'up'],
@@ -37,13 +37,13 @@ const List = ({ orders, reload }: { orders: Order[]; reload: () => void }) => {
 }
 
 /** Two steps: a summary first, and only then the button that sends. */
-export const Orders = ({ symbol, strategy, expiration, legs, net, loss, most, open, warning, state }: {
-  symbol: string; strategy: StrategyId; expiration: string; legs: Leg[]; net: number; loss: number; most: number; open: boolean; warning: string; state: IbkrState | undefined
+export const Orders = ({ symbol, strategy, expiration, legs, net, loss, most, open, warnings, state, asked }: {
+  symbol: string; strategy: StrategyId; expiration: string; legs: Leg[]; net: number; loss: number; most: number; open: boolean; warnings: string[]; state: IbkrState | undefined
+  asked: { contracts?: number; limit?: number; review: boolean }
 }) => {
   const { data: orders, reload } = useOrders()
-  const [contracts, setContracts] = useState(1)
-  const [typed, setTyped] = useState<number>()
-  const [ticket, setTicket] = useState<{ id: string; body: object; limit: number; contracts: number; text: string } | null>(null)
+  const [contracts, setContracts] = useState(asked.contracts ?? 1)
+  const [typed, setTyped] = useState(asked.limit)
   const [busy, setBusy] = useState(false)
   const sending = useRef(false) // a second click can come before the button is drawn as disabled
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
@@ -55,11 +55,14 @@ export const Orders = ({ symbol, strategy, expiration, legs, net, loss, most, op
   const ready = Boolean(state?.connected && state.orders && state.account?.paper)
   const text = `${contracts} × ${symbol} ${titleCase(STRATEGIES[strategy].name)}, ${shortDate(expiration)}: ${legsText(legs)}`
   const summary = `${text}. ${sells ? 'Receive at least' : 'Pay at most'} ${limit.toFixed(2)} a share, ${money(limit * 100 * contracts)} in all.`
+  const draft = () => ({ id: crypto.randomUUID(), limit: signed, contracts, text: summary, body: {
+      symbol, strategy, expiration, contracts, limit: signed, legs: legs.map(({ right, side, strike }) => ({ right, side, strike })),
+  } })
+  // A complete order in a picture shows its summary at once. Sending always needs the owner's click on it.
+  const [ticket, setTicket] = useState(() => (asked.review && limit > 0 ? draft() : null))
   const review = () => {
     setNote(null)
-    setTicket({ id: crypto.randomUUID(), limit: signed, contracts, text: summary, body: {
-      symbol, strategy, expiration, contracts, limit: signed, legs: legs.map(({ right, side, strike }) => ({ right, side, strike })),
-    } })
+    setTicket(draft())
   }
   const stale = ticket !== null && ticket.text !== summary
   const send = async () => {
@@ -79,21 +82,21 @@ export const Orders = ({ symbol, strategy, expiration, legs, net, loss, most, op
     }
   }
   return (
-    <Card title="Order" className="calc">
+    <div className="order">
       <div className="filters">
         <label>Contracts<input type="number" min="1" max="100" step="1" value={contracts} onChange={(e) => setContracts(Math.max(1, Math.min(100, Math.floor(Number(e.target.value)))))} /></label>
         <label>{sells ? 'Receive at Least ($ a Share)' : 'Pay at Most ($ a Share)'}
           <input type="number" min="0" step="0.01" value={limit} onChange={(e) => setTyped(e.target.value === '' ? undefined : Number(e.target.value))} /></label>
       </div>
-      {!ticket || stale ? <button className="button" disabled={!ready || limit <= 0} onClick={review}>Review Order</button> : (
+      {!ticket || stale ? <><p>{summary} Maximum loss about {money(risk)}.</p><button className="button" disabled={!ready || limit <= 0} onClick={review}>Approve Order</button></> : (
         <div className="verdict mixed">
           <h2>Send This Order?</h2>
           <p>{ticket.text} Maximum loss about {money(risk)}, before fees. Limit order, valid until the end of the trading day.</p>
           {contracts > most && <p><b>This is above your own limit of {most} contract{most === 1 ? '' : 's'}.</b></p>}
-          {warning && <p><b>{warning}</b></p>}
+          {warnings.map((w) => <p key={w}><b>{w}</b></p>)}
           {!open && <p>The market looks closed. TWS keeps the order for the next trading day.</p>}
           <div className="actions left">
-            <button className="button" disabled={busy} onClick={send}>{busy ? 'Sending' : 'Send to Demo Account'}</button>
+            <button className="button" disabled={busy || !ready} onClick={send}>{busy ? 'Sending' : 'Approve and Send to Demo Account'}</button>
             <button className="button plain" disabled={busy} onClick={() => setTicket(null)}>Back</button>
           </div>
         </div>
@@ -101,6 +104,6 @@ export const Orders = ({ symbol, strategy, expiration, legs, net, loss, most, op
       {!ready && <p>{state?.connected ? 'TWS is open, but not with the demo account that Nalpha may use.' : 'Orders need TWS open on your computer, with nalpha-live.bat running.'}</p>}
       {note && <p className={note.ok ? 'up' : 'down'} role="status">{note.text}</p>}
       {orders && orders.length > 0 && <List orders={orders} reload={reload} />}
-    </Card>
+    </div>
   )
 }
