@@ -46,7 +46,7 @@ export const Checklists = ({ row }: { row: ScreenerRow | null }) => {
           <button key={t.id} className={`chip ${t === track ? 'on' : ''}`} aria-pressed={t === track} onClick={() => setChosen(t.id)}>{t.name}</button>
         ))}
       </div>
-      <p className="muted">
+      <p className="use">
         {track.use} {track.perSymbol && !row && 'Select a symbol in the table to fill in what the data already knows.'}{' '}
         <b>{done.length} of {track.steps.length} done.</b>{' '}
         {done.length > 0 && <button className="link" onClick={() => save([])}>Start Again</button>}
@@ -61,14 +61,14 @@ export const Checklists = ({ row }: { row: ScreenerRow | null }) => {
                 onChange={(e) => save(e.target.checked ? [...done, step.id] : done.filter((d) => d !== step.id))} />
               <div>
                 <label htmlFor={id}>{titleCase(step.title)}</label>
-                <span className="muted"> {step.ask}</span>{' '}
-                <button className="link" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>
+                <span className="ask">{step.ask}</span>
+                <button className="learn" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)}>
                   {open === id ? 'Hide' : 'Learn'}
                 </button>
                 {answer && <p className={`answer ${answer.ok === null ? '' : answer.ok ? 'up' : 'down'}`}>
                   {answer.ok === null ? '' : answer.ok ? 'Pass: ' : 'Fail: '}{answer.text}</p>}
                 {step.size && <Size />}
-                {open === id && <ul>{step.know.map((k) => <li key={k}>{k}</li>)}</ul>}
+                {open === id && <ul className="learn-text">{step.know.map((k) => <li key={k}>{k}</li>)}</ul>}
               </div>
             </li>
           )

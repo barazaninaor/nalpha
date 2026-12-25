@@ -140,23 +140,41 @@ input, select { padding: 11px 14px; border: 1px solid #2a2d31; border-radius: 8p
 .chip { cursor: pointer; }
 .chip:hover { border-color: var(--accent); }
 .chip.on, .chips select.on { border-color: var(--accent); background: rgb(0 210 255 / 12%); color: #fff; }
-.steps { margin: 0; padding: 0; list-style: none; }
-.steps > li { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
-.steps > li > input { flex: none; width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--accent); }
-.steps > li > div { min-width: 0; }
-.steps div > label[for] { display: inline; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
-.steps .answer { margin: 2px 0 0; font-size: 14px; }
-.steps ul { margin: 6px 0 0; padding-left: 20px; color: #c3c8d0; font-size: 14px; }
-.size .filters { gap: 10px; margin: 8px 0; }
-.size input { width: 140px; padding: 7px 10px; }
+main:has(.screener) { max-width: 1600px; }
+.screener table { font-size: 17px; }
+.screener th, .screener td { padding: 11px 8px; }
+.screener thead th, .screener .muted { color: #d5d8de; }
+.screener p.muted, .screener span.muted { font-size: 16px; }
+.screener .chip, .screener .chips select, .screener .chips input { color: #ececec; font-size: 16px; }
+.tracks h2 { font-size: 24px; }
+.tracks .chip { padding: 10px 18px; font-size: 18px; }
+.tracks .use { color: var(--text); font-size: 18px; }
+/* Metal plates and buttons, as in the owner's report-export site. The accent is this site's blue. */
+.steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.steps > li { display: flex; gap: 16px; padding: 16px 20px; border: 1px solid #77797f; border-radius: 3px; background: linear-gradient(#3b3c42, #202126); color: #fff; font-size: 19px; }
+.steps > li > input { flex: none; width: 24px; height: 24px; margin: 4px 0 0; accent-color: var(--accent); }
+.steps > li > div { flex: 1; min-width: 0; }
+.steps div > label[for] { display: inline; margin-right: 10px; color: #fff; font-size: 21px; font-weight: 600; cursor: pointer; }
+.steps .ask { margin-right: 12px; }
+.steps .answer { margin: 8px 0 0; font-weight: 600; }
+.steps .answer.up { color: #5ee08f; }
+.steps .answer.down { color: #ffa3a3; }
+.learn, .learn-text { border: 1px solid var(--accent); border-radius: 3px; background: linear-gradient(#0a739c, #063c55); color: #fff; }
+.learn { padding: 5px 16px; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; }
+.learn:hover { box-shadow: 0 0 10px rgb(0 210 255 / 45%); }
+.learn-text { margin: 14px 0 0; padding: 14px 20px 14px 40px; line-height: 1.6; }
+.learn-text li + li { margin-top: 6px; }
+.size .filters { gap: 14px; margin: 12px 0; }
+.size label { color: #fff; font-size: 17px; }
+.size input { width: 170px; padding: 9px 12px; border-color: #77797f; font-size: 18px; }
 .size p { margin: 0; }
-.name span { display: inline-block; max-width: 150px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; color: var(--muted); font-size: 12px; font-weight: 400; }
-.star { padding: 0 6px 0 0; border: 0; background: none; color: #3a3e45; font: inherit; cursor: pointer; }
+.name span { display: inline-block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; color: #d5d8de; font-size: 15px; font-weight: 400; }
+.star { padding: 0 6px 0 0; border: 0; background: none; color: #777c86; font: inherit; cursor: pointer; }
 .star.on { color: #f5c542; }
 .spark { display: block; width: 80px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .spark line { stroke: #3a3e45; stroke-width: 1; stroke-dasharray: 3 3; }
 .bars { display: inline-flex; gap: 2px; vertical-align: middle; }
-.bars i { width: 4px; height: 12px; border-radius: 1px; background: #2a2d31; }
+.bars i { width: 4px; height: 16px; border-radius: 1px; background: #2a2d31; }
 .bars .g { background: var(--up); }
 .bars .c { background: var(--accent); }
 .bars .r { background: var(--down); }
@@ -193,6 +211,9 @@ td.wide { min-width: 260px; white-space: normal; }
   .pill { margin: 8px 0 0; }
   main { padding: 20px 12px 40px; }
   .card { padding: 18px 14px; }
+  .steps > li { gap: 12px; padding: 14px 12px; }
+  .steps .ask { display: block; margin: 4px 0 8px; }
+  .learn-text { padding-right: 12px; padding-left: 28px; }
   .chart { height: 280px; }
   footer { padding: 20px; }
 }

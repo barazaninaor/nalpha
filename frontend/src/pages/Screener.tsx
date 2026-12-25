@@ -106,8 +106,8 @@ export const Screener = () => {
   return (
     <>
       <Title note={`Filter and rank all available symbols. ${SOURCE[data.source]}. Updated ${dateTime(data.updated_at)}.`}>Screener</Title>
-      <div ref={top} className="anchor"><Checklists row={data.rows.find((r) => r.symbol === chosen) ?? null} /></div>
-      <Card>
+      <div ref={top} className="anchor screener"><Checklists row={data.rows.find((r) => r.symbol === chosen) ?? null} /></div>
+      <Card className="screener">
         <div className="chips">
           {toggle('starred', '★ Watchlist')}{toggle('ideas', 'Ideas')}{toggle('etfs', 'ETFs')}
           <select aria-label="Symbols" className={filters.group ? 'on' : ''} value={filters.group} onChange={(e) => setFilters({ ...filters, group: e.target.value })}>
