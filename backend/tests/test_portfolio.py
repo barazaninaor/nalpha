@@ -239,10 +239,14 @@ def test_the_owner_writes_edits_notes_and_deletes(db, monkeypatch):
         main.app.dependency_overrides.clear()
 
 
-def test_the_owner_pages_need_a_login():
-    with TestClient(main.app) as site:
-        for path in ("/owner/portfolio", "/owner/transactions"):
-            assert site.get(path).status_code in (401, 403)
+def test_the_owner_pages_need_a_login(db):
+    main.app.dependency_overrides |= {auth.get_db: lambda: db}
+    try:
+        with TestClient(main.app) as site:
+            for path in ("/owner/portfolio", "/owner/transactions"):
+                assert site.get(path).status_code in (401, 403)
+    finally:
+        main.app.dependency_overrides.clear()
 
 
 def test_positions_are_read_from_tws(db):
