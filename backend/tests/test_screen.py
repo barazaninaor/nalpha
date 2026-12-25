@@ -175,6 +175,7 @@ def test_missing_iv_history_is_loaded_and_gives_an_iv_rank(db, monkeypatch):
     tried = set()
     assert live.load_history(None, {"A": "A", "AA": "AA"}, date(2026, 12, 28), np.inf, tried) == 1
     assert db.get(ScreenerRow, "A").daily["iv_range"] == pytest.approx([0.2, 0.299]) and tried == {"A", "AA"}
+    assert db.get(ScreenerRow, "A").row["iv_rank"] == 0  # shown at once, without waiting for a price
     assert live.load_history(None, {"A": "A", "AA": "AA"}, date(2026, 12, 28), np.inf, tried) == 0
 
 

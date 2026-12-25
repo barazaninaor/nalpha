@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from nalpha import screen
 from nalpha.config import screener_symbols, strategy
 from nalpha.data.ibkr_data import iv_history
-from nalpha.db import IvHistory, session
+from nalpha.db import IvHistory, ScreenerRow, session
 from nalpha.service import store_iv
 
 log = logging.getLogger(__name__)
@@ -77,7 +77,7 @@ def missing_history(today: date) -> list[str]:
 def load_history(ib: Any, contracts: dict[str, Any], today: date, until: float,
                  tried: set[str]) -> int:
     """Loads history until it is time for the next prices. The rest waits for the next round."""
-    loaded = 0
+    loaded, least = 0, strategy()["screener"]["min_iv_history_days"]
     for symbol in [s for s in missing_history(today) if s not in tried]:
         if time.monotonic() > until:
             break
@@ -85,9 +85,10 @@ def load_history(ib: Any, contracts: dict[str, Any], today: date, until: float,
         if symbol in contracts and (values := iv_history(ib, contracts[symbol])):
             with session() as db:
                 store_iv(db, {symbol: values}, "ibkr")
-                ranges = screen.iv_ranges(db, today, strategy()["screener"]["min_iv_history_days"])
-                if stored := db.get(screen.ScreenerRow, symbol):
-                    stored.daily = stored.daily | {"iv": values[max(values)], "iv_range": ranges.get(symbol)}
+                year = [iv for day, iv in values.items() if today - timedelta(days=366) <= day < today]
+                if (stored := db.get(ScreenerRow, symbol)) and len(year) >= least:
+                    stored.daily = stored.daily | {"iv": values[max(values)], "iv_range": [min(year), max(year)]}
+                    stored.row = screen.build_row(symbol, screener_symbols()[symbol], stored.daily, stored.quote)
                 db.commit()
             loaded += 1
     return loaded
