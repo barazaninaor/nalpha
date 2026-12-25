@@ -85,3 +85,16 @@ test('legs with a date without a year, different contracts, and a net price on i
   assert.equal(readShot(lines('Buy 1 F Jan 29 28 Put')).legs[0].strike, 28)
   assert.equal(readShot(lines('SELL 2 F JAN 29 12 PUT\nBUY 1 F JAN 29 10 PUT')).contracts, undefined)
 })
+
+test('Greeks in a table of legs belong to their legs', () => {
+  const at = (text, x) => ({ text, x0: x, x1: x + 40 })
+  const row = (first, ...rest) => [...first.split(' ').map((w, i) => at(w, i * 45)), ...rest.map(([w, x]) => at(w, x))]
+  const { legs } = readShot([
+    [at('Contract', 0), at('Price', 330), at('IV', 420), at('Delta', 510), at('Gamma', 600), at('Theta', 690), at('Vega', 780)],
+    row("SELL 2 NFLX Jan29'27 62 PUT", ['1.92', 330], ['38.1%', 420], ['0.312', 510], ['0.045', 600], ['0.041', 690], ['0.071', 780]),
+    row("BUY 2 NFLX Jan29'27 57 PUT", ['0.77', 330], ['40.2%', 420], ['-0142', 510], ['0.028', 600], ['-0.029', 690], ['0.045', 780]),
+  ])
+  assert.deepEqual(legs, [
+    { right: 'P', side: -1, strike: 62, price: 1.92, contracts: 2, iv: 38.1, delta: -0.312, gamma: 0.045, theta: -0.041, vega: 0.071 },
+    { right: 'P', side: 1, strike: 57, price: 0.77, contracts: 2, iv: 40.2, delta: -0.142, gamma: 0.028, theta: -0.029, vega: 0.045 }])
+})

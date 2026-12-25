@@ -21,8 +21,8 @@ def fresh():
 
 def test_the_picture_and_the_reading_follow_the_trend():
     rising = chart.chart("SPX", load(wave(1200, 0.0012)))
-    assert len(rising["daily"]["candles"]) == 130 == len(rising["daily"]["sma200"])
-    assert len(rising["weekly"]["candles"]) == 130 and rising["weekly"]["sma50"][-1]
+    assert len(rising["daily"]["candles"]) == 1200 == len(rising["daily"]["sma200"])
+    assert 200 < len(rising["weekly"]["candles"]) < 260 and rising["weekly"]["sma50"][-1]
     assert rising["reading"]["lean"] > 0 and len(rising["reading"]["families"]) == 6
     chain._known.clear()
     falling = chart.chart("SPX", load(wave(1200, -0.0012)))

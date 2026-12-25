@@ -49,10 +49,14 @@ main { flex: 1; width: 100%; max-width: 1280px; margin: 0 auto; padding: 32px 24
 }
 .brand img { width: 52px; height: 52px; border-radius: 50%; box-shadow: 0 0 15px rgb(0 210 255 / 50%); }
 .menu { display: flex; align-items: center; gap: 8px; }
-.menu a:not(.pill) { color: var(--muted); text-decoration: none; font-size: 17px; font-weight: 500; padding: 6px 12px; }
+.menu a:not(.pill) { color: var(--muted); text-decoration: none; font-size: 15px; font-weight: 500; padding: 4px 9px; }
 .menu a:not(.pill):hover, .menu a.active { color: #fff; text-shadow: 0 0 15px rgb(0 210 255 / 80%); }
+.groups { display: flex; align-items: flex-end; gap: 6px 22px; }
+.group + .group { padding-left: 22px; border-left: 1px solid var(--line); }
+.group > div { display: flex; }
+.group-title { display: block; padding: 0 9px; color: var(--accent); font-size: 12px; font-weight: 600; letter-spacing: .4px; }
 .pill {
-  margin-left: 12px; padding: 6px 16px; border: 2px solid #fff; border-radius: 999px;
+  flex: none; margin-left: 12px; padding: 6px 16px; border: 2px solid #fff; border-radius: 999px;
   background: var(--button); color: #fff; font: inherit; font-size: 14px; font-weight: 500; text-decoration: none; cursor: pointer;
 }
 .pill:hover { background: rgb(255 255 255 / 15%); }
@@ -224,7 +228,12 @@ main:has(.screener) { max-width: 1600px; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px 22px; }
 .candles { min-width: 0; margin: 0; }
 .candles figcaption { margin-bottom: 6px; color: #fff; font-weight: 600; }
-.candles > div { height: 270px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; }
+.canvas { height: 320px; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; }
+.canvas.drawing { cursor: crosshair; }
+.candles p { min-height: 22px; margin: 4px 0 0; }
+.tools { gap: 6px; margin-bottom: 8px; }
+.tools .chip { padding: 4px 10px; font-size: 13px; }
+.chip:disabled { opacity: .5; cursor: default; }
 .legend { margin: 8px 0 0; color: #c9d1d9; font-size: 14px; }
 .legend i { display: inline-block; width: 16px; height: 3px; margin: 0 4px 3px 0; }
 .legend i + i, .legend i:nth-of-type(2) { margin-left: 12px; }
@@ -245,6 +254,14 @@ main:has(.screener) { max-width: 1600px; }
 .bars .c { background: var(--accent); }
 .bars .r { background: var(--down); }
 
+.own h3 { margin: 18px 0 8px; font-size: 17px; }
+.own .muted { color: #c9d1d9; }
+.stats.owner { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); }
+main:has(.own) { max-width: 1500px; }
+a.chip { text-decoration: none; }
+textarea { width: 100%; padding: 10px 12px; border: 1px solid #6e7681; border-radius: 6px; background: var(--panel); color: #fff; font: inherit; font-size: 15px; resize: vertical; }
+.calc label + .actions { margin-top: 12px; }
+
 /* Tables */
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -264,11 +281,17 @@ td.wide { min-width: 260px; white-space: normal; }
 .spinner-ring { width: 56px; height: 56px; border: 4px solid rgb(0 210 255 / 15%); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; box-shadow: 0 0 20px rgb(0 210 255 / 40%); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* Two rows, the owner's tools first, when both groups do not fit in one. */
+@media (max-width: 1500px) {
+  .groups { flex-direction: column; align-items: flex-start; }
+  .group { display: flex; align-items: center; }
+  .group + .group { padding-left: 0; border-left: 0; }
+  .group-title { width: 118px; }
+}
 @media (max-width: 1240px) {
   .navbar { gap: 12px; padding: 0 20px; }
   .brand { font-size: 24px; }
   .menu { gap: 0; }
-  .menu a:not(.pill) { padding: 6px 9px; font-size: 15px; }
 }
 @media (max-width: 960px) {
   .navbar { flex-wrap: wrap; min-height: 72px; padding: 0 20px; }
@@ -276,7 +299,10 @@ td.wide { min-width: 260px; white-space: normal; }
   .brand img { width: 40px; height: 40px; }
   .menu-toggle { display: flex; }
   .menu { display: none; flex-direction: column; width: 100%; padding: 8px 0 20px; }
-  .menu.open { display: flex; }
+  .menu.open { display: flex; align-items: flex-start; }
+  .group { display: block; }
+  .group > div { flex-wrap: wrap; }
+  .menu a:not(.pill) { padding: 8px 9px; }
   .pill { margin: 8px 0 0; }
   main { padding: 20px 12px 40px; }
   .card { padding: 18px 14px; }

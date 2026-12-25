@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useApi } from '../api'
 import { dateTime, money, percent, shortDate, signedMoney, signedPercent, titleCase, tone } from '../format'
 import { useIbkr, useIbkrQuotes, type IbkrState } from '../ibkr'
 import { daysTo, lean as chartLean, useStored } from '../screener'
-import type { Shot, ShotQuote } from '../shot'
+import type { Shot, ShotLeg, ShotQuote } from '../shot'
 import {
   evaluate, fill, greeks, impliedVol, largest, recognise, startStrikes, STRATEGIES,
   type Account, type Greeks, type Leg, type Outcome, type Quote, type StrategyId,
@@ -11,6 +11,7 @@ import {
 import type { ChartData, Reading, ScreenerRow } from '../types'
 import { Charts, Direction } from './Charts'
 import { Orders } from './Orders'
+import { Screenshot } from './Screenshot'
 import { Card, Stat, Table } from './ui'
 
 type Board = { spot: number; open: boolean; quotes: Quote[] }
@@ -42,6 +43,10 @@ const atTheMoney = ({ quotes, spot }: Board) => {
   })
   return sides.length ? sides.reduce((a, b) => a + b, 0) / sides.length : undefined
 }
+
+/** The numbers of one leg that were in the picture. */
+const ownOf = ({ price, iv, delta, gamma, theta, vega }: Partial<ShotLeg>): Own => Object.fromEntries(
+  Object.entries({ price, iv: iv === undefined || iv > 3 ? iv : iv * 100, delta, gamma, theta, vega }).filter(([, v]) => v !== undefined))
 
 const fitting = (row: ScreenerRow | undefined): StrategyId => {
   const side = (row && chartLean(row)) ?? 'bullish'
@@ -127,68 +132,6 @@ const Result = ({ trade, account, legs, spot, days, spread, row, sells, lean, ch
 }
 
 
-const pictureIn = (data: DataTransfer | null) => [...(data?.files ?? [])].find((f) => f.type.startsWith('image/'))
-
-/** Reads a picture that was dropped or pasted anywhere on the page, or chosen as a file. */
-const Screenshot = ({ onRead, message, children }: { onRead: (shot: Shot) => void; message: ReactNode; children: ReactNode }) => {
-  const box = useRef<HTMLDivElement>(null)
-  const [over, setOver] = useState(false)
-  const [state, setState] = useState<'idle' | 'reading' | 'failed'>('idle')
-  const read = useCallback(async (picture: Blob) => {
-    setState('reading')
-    box.current?.scrollIntoView({ block: 'nearest' })
-    try {
-      const [{ readWords }, { readShot }] = await Promise.all([import('../ocr'), import('../shot')])
-      onRead(readShot(await readWords(picture)))
-      setState('idle')
-    } catch {
-      setState('failed')
-    }
-  }, [onRead])
-  useEffect(() => {
-    const paste = (event: ClipboardEvent) => {
-      const picture = pictureIn(event.clipboardData)
-      if (!picture) return
-      event.preventDefault()
-      void read(picture)
-    }
-    const drag = (event: DragEvent) => {
-      if (!event.dataTransfer?.types.includes('Files')) return
-      event.preventDefault() // otherwise the browser leaves the site and opens the picture
-      if (event.type === 'dragover') return setOver(true)
-      setOver(false)
-      const picture = pictureIn(event.dataTransfer)
-      if (picture) void read(picture)
-      else setState('failed')
-    }
-    const leave = (event: DragEvent) => { if (!event.relatedTarget) setOver(false) }
-    document.addEventListener('paste', paste)
-    document.addEventListener('dragover', drag)
-    document.addEventListener('drop', drag)
-    document.addEventListener('dragleave', leave)
-    return () => {
-      document.removeEventListener('paste', paste)
-      document.removeEventListener('dragover', drag)
-      document.removeEventListener('drop', drag)
-      document.removeEventListener('dragleave', leave)
-    }
-  }, [read])
-  return (
-    <div ref={box} className={`shot${over ? ' over' : ''}`}>
-      <p><b>{over ? 'Drop the picture now.' : 'Drag a screenshot from TWS to this window, or paste it with Ctrl+V.'}</b> An order fills in the strategy, expiration, strikes, prices and contracts. An option chain or the account window also works. The picture is read inside your browser and not sent anywhere.</p>
-      <label className="button plain">Choose a Picture
-        <input type="file" accept="image/*" onChange={(e) => {
-          const picture = e.target.files?.[0]
-          if (picture) void read(picture)
-          e.target.value = ''
-        }} />
-      </label>
-      <p role="status">{state === 'reading' ? 'Reading the picture. The first time takes a little longer.' : state === 'failed' ? <span className="down">The picture could not be read. Try again.</span> : message}</p>
-      {children}
-    </div>
-  )
-}
-
 const Portfolio = ({ account, own, state, onChange, onSource }: {
   account: Account; own: boolean; state: IbkrState | undefined; onChange: (account: Account) => void; onSource: (own: boolean) => void
 }) => {
@@ -265,11 +208,13 @@ export const TradeCalculator = ({ symbol, row }: { symbol: string; row: Screener
     const moved = mineHere.price !== undefined && (!from || mineHere.price < from.bid || mineHere.price > from.ask)
     const known = mineHere.iv !== undefined ? mineHere.iv / 100 : seen?.iv !== undefined ? seen.iv / 100 : undefined
     const vol = known ?? (moved && price !== undefined && spot && strike && t > 0 ? impliedVol(right, price, spot, strike, t) ?? undefined : live?.iv ?? late?.[4])
-    const model = vol && spot && strike && t > 0 ? greeks(right, spot, strike, t, vol) : undefined
+    // Greeks are always filled in, if needed with the volatility of the market instead of this option's own.
+    const near = vol ?? live?.iv ?? late?.[4] ?? (market === undefined ? undefined : market / 100)
+    const model = near && spot && strike && t > 0 ? greeks(right, spot, strike, t, near) : undefined
     const all = Object.fromEntries(GREEKS.map((g) => [g, mineHere[g] ?? seen?.[g] ?? (moved ? undefined : live?.[g]) ?? model?.[g]])) as Partial<Greeks>
     const checked = mineHere.price ?? (seen && from?.name === 'Screenshot' ? (from.bid + from.ask) / 2 : undefined)
     const odd = checked !== undefined && late && Math.abs(checked - (late[2] + late[3]) / 2) > Math.max(0.4 * late[3], 0.1)
-    return { right, side, strike, price, vol, from, odd, greeks: all }
+    return { right, side, strike, price, vol, near, from, odd, greeks: all }
   })
   const reset = () => {
     setTyped(NOTHING)
@@ -308,7 +253,7 @@ export const TradeCalculator = ({ symbol, row }: { symbol: string; row: Screener
       said.push(`${found.quotes.length} option quotes, strikes ${Math.min(...own)} to ${Math.max(...own)}. Legs with these strikes use their prices. A chain does not show which trade you want, so choose the strategy below`)
     }
     const { combo } = found
-    const trade = combo ? { id: combo.id, legs: STRATEGIES[combo.id].legs.map((_, i): { strike: number; price?: number } => ({ strike: combo.strikes[i] })) }
+    const trade = combo ? { id: combo.id, legs: STRATEGIES[combo.id].legs.map((_, i): { strike: number } & Partial<ShotLeg> => ({ strike: combo.strikes[i] })) }
       : found.legs.length ? recognise(found.legs) : undefined
     if (trade || found.quotes.length) {
       const day = found.expiration && (listed.includes(found.expiration) || !listed.length) ? found.expiration : undefined
@@ -322,13 +267,13 @@ export const TradeCalculator = ({ symbol, row }: { symbol: string; row: Screener
       const dated = Boolean(found.expiration && (listed.includes(found.expiration) || !listed.length))
       setStrategy(trade.id)
       setShot([])
-      setTyped({ ...NOTHING, spot: typed.spot, strikes: Object.fromEntries(trade.legs.map((l, i) => [i, l.strike])),
-        own: Object.fromEntries(trade.legs.map((l, i) => [i, l.price === undefined ? {} : { price: l.price }])) })
+      const read = trade.legs.map((l) => ownOf(l))
+      setTyped({ ...NOTHING, spot: typed.spot, strikes: Object.fromEntries(trade.legs.map((l, i) => [i, l.strike])), own: Object.fromEntries(read.map((o, i) => [i, o])) })
       const priced = found.limit !== undefined || trade.legs.every((l) => l.price !== undefined)
       if (!priced) warn.push('No price was found in the picture, so the prices are from the market.')
       if (!found.tickers.length) warn.push(`No symbol was found in the picture. Make sure it is ${symbol}.`)
       setAsked({ at: Date.now(), contracts: found.contracts, limit: found.limit, review: dated && priced && found.tickers.length > 0 })
-      said.push(`a ${titleCase(STRATEGIES[trade.id].name)}, strikes ${[...new Set(trade.legs.map((l) => l.strike))].join(' / ')}${found.contracts ? `, ${found.contracts} contract${found.contracts > 1 ? 's' : ''}` : ''}${found.limit !== undefined ? `, limit ${found.limit.toFixed(2)}` : ''}`)
+      said.push(`a ${titleCase(STRATEGIES[trade.id].name)}, strikes ${[...new Set(trade.legs.map((l) => l.strike))].join(' / ')}${found.contracts ? `, ${found.contracts} contract${found.contracts > 1 ? 's' : ''}` : ''}${found.limit !== undefined ? `, limit ${found.limit.toFixed(2)}` : ''}${read.some((o) => o.delta !== undefined) ? ', Greeks' : ''}`)
     }
     setMessage(said.length ? <><span className="up">Found {said.join('; ')}.</span>{warn.map((w) => <b key={w} className="down"> {w}</b>)} Check every number against the picture before you approve.</>
       : found.legs.length ? <span className="down">{found.legs.length} option{found.legs.length > 1 ? 's were' : ' was'} found, but together they are not one of the strategies here.</span>
@@ -367,7 +312,7 @@ export const TradeCalculator = ({ symbol, row }: { symbol: string; row: Screener
         if (value.size !== account.size || value.cash !== account.cash || value.atRisk !== account.atRisk) setOwn(true)
       }} />
       <Card title={<>The Trade <span className="accent">· {symbol} {row?.name}</span></>} className="calc">
-        <Screenshot onRead={onRead} message={message}>
+        <Screenshot onRead={onRead} message={message} text="An order fills in the strategy, expiration, strikes, prices and contracts. An option chain or the account window also works.">
           {typeof result === 'string' || !spot ? <p className="muted">{waiting ? 'Loading option prices.' : result as string}</p>
             : <Orders key={`${strategy}|${expiration}|${strikes.join()}|${asked.at}`} symbol={symbol} strategy={strategy} expiration={expiration} legs={final} net={result.net} loss={result.maxLoss - result.fees}
               most={size?.contracts ?? 0} open={board?.open ?? true} state={state} asked={asked}
@@ -401,7 +346,7 @@ export const TradeCalculator = ({ symbol, row }: { symbol: string; row: Screener
               <Field name="Strike" step={0.5} value={l.strike} list={`strikes-${l.right}`} onChange={(v) =>
                 setTyped({ ...typed, strikes: v === undefined ? without(typed.strikes, i) : { ...typed.strikes, [i]: v }, own: without(typed.own, i) })} />
               <Field name="Price ($)" step={0.01} value={l.price} onChange={(v) => type(i, 'price', v)} />
-              <Field name="IV (%)" step={0.5} value={round(l.vol && l.vol * 100, 1)} onChange={(v) => type(i, 'iv', v)} />
+              <Field name="IV (%)" step={0.5} value={round(l.near && l.near * 100, 1)} onChange={(v) => type(i, 'iv', v)} />
               {GREEKS.map((g) => <Field key={g} name={titleCase(g)} step={g === 'gamma' ? 0.001 : 0.01} signed value={round(l.greeks[g], g === 'gamma' ? 4 : 3)} onChange={(v) => type(i, g, v)} />)}
               <span className="muted">{l.from ? `${l.from.name}: bid ${l.from.bid.toFixed(2)}, ask ${l.from.ask.toFixed(2)}` : waiting ? 'Loading quotes' : 'No quote. Type the price.'}
                 {l.odd && <b className="down"> Very different from Yahoo. Check it.</b>}</span>

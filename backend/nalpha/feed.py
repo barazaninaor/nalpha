@@ -10,14 +10,16 @@ import os
 import re
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from nalpha.config import screener_symbols
-from nalpha.db import FeedRow, session
+from nalpha.config import screener_symbols, strategy
+from nalpha.db import ExecutionRow, FeedRow, OwnerSnapshot, ScreenerRow, session
 
-ACCOUNT, ALIVE = "account", "alive"
+ACCOUNT, ALIVE, POSITIONS = "account", "alive", "positions"
+NEW_YORK = ZoneInfo("America/New_York")
 ONLINE = timedelta(seconds=90)   # TWS counts as connected this long after its last sign of life
 FRESH = timedelta(seconds=60)    # an older answer is requested again
 FORGET = timedelta(minutes=5)    # a question nobody answered
@@ -135,6 +137,68 @@ def read_account(ib: Any) -> dict[str, Any] | None:
             "paper": name.upper().startswith("D")}
 
 
+def _day(text: str) -> date | None:
+    return datetime.strptime(text[:8], "%Y%m%d").date() if len(text or "") >= 8 else None
+
+
+def read_positions(ib: Any) -> list[dict[str, Any]]:
+    """Every open position with IBKR's own price and result. Only options and shares in dollars."""
+    found = []
+    for item in ib.portfolio(os.getenv("IB_READ_ACCOUNT", "").strip()):
+        c = item.contract
+        if not item.position or c.currency != "USD" or c.secType not in ("OPT", "STK"):
+            continue
+        option = c.secType == "OPT"
+        expiration = _day(c.lastTradeDateOrContractMonth) if option else None
+        found.append({"symbol": c.symbol, "right": c.right[0] if option else "",
+                      "strike": float(c.strike) if option else 0.0,
+                      "expiration": expiration.isoformat() if expiration else None,
+                      "multiplier": int(float(c.multiplier or 100)) if option else 1,
+                      "quantity": float(item.position), "price": clean(item.marketPrice),
+                      "value": round(float(item.marketValue or 0), 2),
+                      "cost": round(float(item.averageCost or 0), 4),  # for one contract or share, fees included
+                      "pnl": round(float(item.unrealizedPNL or 0), 2)})
+    return found
+
+
+def save_fills(db: Session, fills: list[Any]) -> int:
+    """Keeps every fill of the account. TWS shows only recent ones, so they are copied each time."""
+    name, saved = os.getenv("IB_READ_ACCOUNT", "").strip(), 0
+    for fill in fills:
+        c, e = fill.contract, fill.execution
+        # A combination is reported as a whole and again leg by leg. Only the legs are kept.
+        if e.acctNumber != name or c.secType not in ("OPT", "STK") or c.currency != "USD":
+            continue
+        option, key = c.secType == "OPT", e.execId.rsplit(".", 1)[0]
+        report = fill.commissionReport
+        fee = abs(float(getattr(report, "commissionAndFees", 0) or getattr(report, "commission", 0) or 0))
+        row = db.get(ExecutionRow, key)
+        if row is None:
+            db.add(row := ExecutionRow(id=key, fee=0, realized=0))
+            saved += 1
+        row.order_id, row.ref, row.at, row.symbol = str(e.permId), e.orderRef or "", e.time, c.symbol
+        row.right, row.strike = (c.right[0], float(c.strike)) if option else ("", 0.0)
+        row.expiration = _day(c.lastTradeDateOrContractMonth) if option else None
+        row.multiplier = int(float(c.multiplier or 100)) if option else 1
+        row.quantity = int(e.shares) * (1 if e.side == "BOT" else -1)
+        row.price = float(e.price)
+        realized = float(getattr(report, "realizedPNL", 0) or 0)
+        # Both arrive a moment after the fill. Until then TWS sends nothing, or a huge number.
+        row.fee = fee if 0 < fee < 1e6 else row.fee
+        row.realized = realized if 0 < abs(realized) < 1e12 else row.realized
+    return saved
+
+
+def save_snapshot(db: Session, found: dict[str, Any], now: datetime) -> None:
+    """One row a day. The last one of the day stays."""
+    day = now.astimezone(NEW_YORK).date()
+    row = db.get(OwnerSnapshot, day) or OwnerSnapshot(day=day)
+    spy = db.get(ScreenerRow, strategy()["benchmark"])
+    row.size, row.cash, row.at_risk = found["size"], found["cash"], found["at_risk"]
+    row.benchmark = spy.row.get("last") if spy else None
+    db.add(row)
+
+
 def read_legs(ib: Any, symbol: str, expiration: str, legs: list[str]) -> dict[str, Any]:
     """Prices and Greeks of up to four options, and the stock price that TWS used for the Greeks."""
     from ib_async import Option
@@ -172,6 +236,9 @@ def serve(ib: Any, now: datetime, with_account: bool) -> int:
             put(db, ALIVE, {"orders": orders_allowed(ib)}, now)
             if found := read_account(ib):
                 put(db, ACCOUNT, found, now)
+                put(db, POSITIONS, {"items": read_positions(ib)}, now)
+                save_fills(db, ib.reqExecutions())
+                save_snapshot(db, found, now)
             db.execute(delete(FeedRow).where(FeedRow.key.contains("|"), FeedRow.asked_at < now - FORGET))
             db.execute(delete(FeedRow).where(FeedRow.key.contains("|"), FeedRow.asked_at.is_(None),
                                              FeedRow.answered_at < now - FORGET))

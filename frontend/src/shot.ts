@@ -5,7 +5,8 @@ export type ShotQuote = {
   right: 'C' | 'P' | null; strike: number
   bid?: number; ask?: number; iv?: number; delta?: number; gamma?: number; theta?: number; vega?: number
 }
-export type ShotLeg = { right: 'C' | 'P'; side: 1 | -1; strike: number; price?: number; contracts?: number }
+export type ShotGreeks = { iv?: number; delta?: number; gamma?: number; theta?: number; vega?: number }
+export type ShotLeg = { right: 'C' | 'P'; side: 1 | -1; strike: number; price?: number; contracts?: number } & ShotGreeks
 /** A strategy on one line, such as "325/335 Bull Put Spread". The strikes go up. */
 export type ShotCombo = { id: 'bull_put' | 'bear_call' | 'call_debit' | 'put_debit' | 'iron_condor' | 'iron_butterfly'; strikes: number[] }
 export type Shot = {
@@ -19,6 +20,7 @@ const NAMES: [RegExp, Name][] = [
   [/^delta$/, 'delta'], [/^gamma$/, 'gamma'], [/^theta$/, 'theta'], [/^vega$/, 'vega'],
 ]
 const SIGNED: Name[] = ['delta', 'theta']
+const GREEKS: Name[] = ['iv', 'delta', 'gamma', 'theta', 'vega']
 
 export const toNumber = (text: string) => {
   const tidy = text.replace(/[−–—~]/g, '-').replace(/(?<=[\d.,-])[oO]|[oO](?=[.,\d])/g, '0').replace(/[$%|[\](){}']/g, '').replace(/,(?=\d{3}(\D|$))/g, '')
@@ -36,21 +38,46 @@ const pointIv = (text: string) => {
 }
 const middle = (word: Word) => (word.x0 + word.x1) / 2
 
+/** The words of a header row that name a known column. */
+const named = (line: Word[]) => line.flatMap((word, i) => {
+  const name = NAMES.find(([pattern]) => pattern.test(word.text.toLowerCase().replace(/[^a-z]/g, '')))?.[1]
+  return name && !/^size/i.test(line[i + 1]?.text ?? '') ? [{ name, x: middle(word) }] : []
+})
+
+/** Reads the numbers of a row by the header above them. `all` also has the columns without a known name,
+ *  such as Volume, so their numbers do not slide into a known one. */
+const underHeader = (line: Word[], columns: { name: Name; x: number }[], all: number[]) => {
+  const nameAt = new Map(columns.map((c) => [c.x, c.name]))
+  const gap = (x: number) => Math.min(...all.filter((other) => other !== x).map((other) => Math.abs(other - x)))
+  const taken = new Map<number, { value: number; far: number }>()
+  for (const word of line) {
+    const at = all.reduce((best, x) => (Math.abs(x - middle(word)) < Math.abs(best - middle(word)) ? x : best), Infinity)
+    const far = Math.abs(at - middle(word))
+    const name = nameAt.get(at)
+    const read = name === 'bid' || name === 'ask' ? pointPrice : name === 'iv' ? pointIv : name && name !== 'strike' ? pointGreek : toNumber
+    const value = read(word.text)
+    // A number far from every header belongs to a column whose header was not read.
+    if (value === undefined || far > 0.6 * gap(at)) continue
+    if (far < (taken.get(at)?.far ?? Infinity)) taken.set(at, { value, far })
+  }
+  return taken
+}
+/** A minus sign is easy to lose, and these signs are known. A delta above 1 belongs to a whole position. */
+const tidyGreeks = <T extends ShotGreeks>(found: T, side: 'C' | 'P' | null) => {
+  if (found.delta !== undefined && Math.abs(found.delta) > 1) delete found.delta
+  if (found.delta && side) found.delta = Math.abs(found.delta) * (side === 'P' ? -1 : 1)
+  if (found.theta) found.theta = -Math.abs(found.theta)
+  return found
+}
+
 const chain = (lines: Word[][]): ShotQuote[] => {
-  const named = (line: Word[]) => line.flatMap((word, i) => {
-    const name = NAMES.find(([pattern]) => pattern.test(word.text.toLowerCase().replace(/[^a-z]/g, '')))?.[1]
-    return name && !/^size/i.test(line[i + 1]?.text ?? '') ? [{ name, x: middle(word) }] : []
-  })
   const top = lines.findIndex((line) => {
     const names = named(line)
     return names.length >= 3 && names.filter((c) => c.name === 'strike').length === 1
   })
   if (top < 0) return []
   const columns = named(lines[top])
-  // Columns without a known name, such as Volume, also take their numbers, so these do not slide into a known one.
   const all = lines[top].map(middle)
-  const nameAt = new Map(columns.map((c) => [c.x, c.name]))
-  const gap = (x: number) => Math.min(...all.filter((other) => other !== x).map((other) => Math.abs(other - x)))
   const strikeAt = columns.find((c) => c.name === 'strike')!.x
   const [left, right] = [columns.filter((c) => c.x < strikeAt), columns.filter((c) => c.x > strikeAt)]
   const both = left.some((c) => right.some((other) => other.name === c.name))
@@ -62,17 +89,7 @@ const chain = (lines: Word[][]): ShotQuote[] => {
     : [{ side: only, columns: [...left, ...right] }] as const
 
   return lines.slice(top + 1).flatMap((line) => {
-    const taken = new Map<number, { value: number; far: number }>()
-    for (const word of line) {
-      const at = all.reduce((best, x) => (Math.abs(x - middle(word)) < Math.abs(best - middle(word)) ? x : best), Infinity)
-      const far = Math.abs(at - middle(word))
-      const name = nameAt.get(at)
-      const read = name === 'bid' || name === 'ask' ? pointPrice : name === 'iv' ? pointIv : name && name !== 'strike' ? pointGreek : toNumber
-      const value = read(word.text)
-      // A number far from every header belongs to a column whose header was not read.
-      if (value === undefined || far > 0.6 * gap(at)) continue
-      if (far < (taken.get(at)?.far ?? Infinity)) taken.set(at, { value, far })
-    }
+    const taken = underHeader(line, columns, all)
     const strike = taken.get(strikeAt)?.value
     if (!strike || strike <= 0) return []
     return parts.flatMap(({ side, columns: own }) => {
@@ -81,10 +98,7 @@ const chain = (lines: Word[][]): ShotQuote[] => {
         const value = taken.get(x)?.value
         if (value !== undefined && (value >= 0 || SIGNED.includes(name))) quote[name] = value
       }
-      if (quote.delta !== undefined && Math.abs(quote.delta) > 1) delete quote.delta
-      // A minus sign is also easy to lose, and these signs are known.
-      if (quote.delta && side) quote.delta = Math.abs(quote.delta) * (side === 'P' ? -1 : 1)
-      if (quote.theta) quote.theta = -Math.abs(quote.theta)
+      tidyGreeks(quote, side)
       if (quote.bid !== undefined && quote.ask !== undefined && quote.bid > quote.ask) {
         delete quote.bid
         delete quote.ask
@@ -130,7 +144,7 @@ const priceIn = (text: string) => {
 }
 /** "SELL 2 ..." before the option, or a signed position such as "-2" anywhere on the line. */
 const countIn = (before: string, all: string) => {
-  const found = /\b(?:buy|sell|bot|bought|sold|sld|long|short)\s+[-+−–]?(\d{1,3})\b(?![./])/i.exec(before)?.[1] ?? /(?:^|\s)[-+−–](\d{1,3})(?=\s|$)/.exec(all)?.[1]
+  const found = /\b(?:buy|sell|bot|bought|sold|sld|long|short)\s+[-+−–]?(\d{1,3})\b(?![./])/i.exec(before)?.[1] ?? /(?:^|\s)[-+−–]([1-9]\d{0,2})(?=\s|$)/.exec(all)?.[1]
   return found === undefined || Number(found) < 1 ? undefined : Number(found)
 }
 
@@ -161,8 +175,11 @@ const findLeg = (line: string): ShotLeg | undefined => {
   const option = /(\d[\d,]*(?:\.\d+)?)\s*(call|put|c|p)\b/i.exec(rest)
   const strike = option && toNumber(option[1])
   if (!option || !strike) return
-  const sold = /\b(sell|sold|sld|short)\b|(^|\s)[-−–]\d+\b/i.test(rest)
-  if (!sold && !/\b(buy|bot|bought|long)\b|(^|\s)\+\d+\b/i.test(rest)) return
+  // The word decides. A signed count counts only without a word, because Greeks and prices have signs too.
+  const [sell, buy] = [/\b(sell|sold|sld|short)\b/i.test(rest), /\b(buy|bot|bought|long)\b/i.test(rest)]
+  const signed = /(?:^|\s)([-+−–])[1-9]\d{0,2}(?=\s|$)/.exec(rest)?.[1]
+  if (sell === buy && (sell || !signed)) return
+  const sold = sell || (!buy && signed !== '+')
   const after = rest.slice(option.index + option[0].length)
   const [price, contracts] = [priceIn(after), countIn(rest.slice(0, option.index), rest)]
   return { right: option[2][0].toUpperCase() as 'C' | 'P', side: sold ? -1 : 1, strike, price, ...(contracts && { contracts }) }
@@ -182,7 +199,18 @@ export const readShot = (lines: Word[][]): Shot => {
   const quotes = chain(lines)
   const combos = quotes.length ? [] : texts.flatMap((line) => findCombo(line) ?? [])
   const whole = combos.length === 1 ? combos[0] : undefined
-  const legs = quotes.length || whole ? [] : texts.flatMap((line) => findLeg(line) ?? [])
+  // A table of an order or of positions can also have Greeks, in columns under a header row.
+  const top = lines.findIndex((line) => named(line).filter((c) => GREEKS.includes(c.name)).length >= 2)
+  const greeksOf = (i: number, right: 'C' | 'P'): ShotGreeks => {
+    if (top < 0 || i <= top) return {}
+    const columns = named(lines[top]).filter((c) => GREEKS.includes(c.name))
+    const taken = underHeader(lines[i], columns, lines[top].map(middle))
+    return tidyGreeks(Object.fromEntries(columns.flatMap((c) => (taken.has(c.x) ? [[c.name, taken.get(c.x)!.value]] : []))) as ShotGreeks, right)
+  }
+  const legs = quotes.length || whole ? [] : texts.flatMap((line, i) => {
+    const leg = findLeg(line)
+    return leg ? [{ ...leg, ...greeksOf(i, leg.right) }] : []
+  })
   const traded = texts.filter((line) => (whole ? findCombo(line) : findLeg(line)))
   const counts = new Set(legs.map((l) => l.contracts))
   const net = /(?:limit\s*price|net\s*(?:credit|debit|price))[^\d\n]{0,12}(\d*\.?\d+)/i.exec(texts.filter((line) => !traded.includes(line)).join('\n'))?.[1]

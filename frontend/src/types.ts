@@ -112,3 +112,49 @@ export type Reading = {
   signals: { name: string; value: number; note: string }[]; families: { name: string; value: number; note: string }[]
 }
 export type ChartData = { daily: Picture; weekly: Picture; reading: Reading | null }
+
+export type OwnLeg = { right: 'C' | 'P' | ''; strike: number; quantity: number; price: number | null }
+type AllGreeks = { delta: number; gamma: number; theta: number; vega: number }
+export type OwnPosition = {
+  symbol: string; expiration: string | null; days: number | null; strategy: string; contracts: number; spot: number | null
+  legs: (OwnLeg & { value: number; pnl: number; iv?: number } & Partial<AllGreeks>)[]
+  opened_for: number; value: number; pnl: number; max_profit: number | null; max_loss: number | null; covered: boolean
+  break_evens: number[]; chance: number | null; greeks: AllGreeks | null; earnings: string | null; alerts: { kind: 'risk' | 'profit' | 'time'; text: string }[]
+}
+export type OwnSummary = {
+  trades: number; pnl: number; fees: number; win_rate: number; average: number; average_win: number; average_loss: number
+  profit_factor: number | null; average_days: number
+}
+export type OwnTrade = {
+  symbol: string; expiration: string | null; strategy: string; contracts: number; opened_at: string; closed_at: string | null
+  reason: string; fees: number; result: number | null; risk: number | null; return_pct: number | null
+}
+export type OwnPortfolio = {
+  connected: boolean; at: string | null
+  account: { size: number; cash: number; free: number; at_risk: number; unlimited: string[]; paper: boolean } | null
+  positions: OwnPosition[]; left_out: string[]
+  risk: {
+    gamma: number; theta: number; vega: number; delta_dollars: number; market_1pct: number; risk_pct: number; cash_pct: number
+    stress: { move: number; change: number }[]; bad_day: { loss: number; beyond: number } | null
+    by_symbol: { symbol: string; loss: number; pct: number }[]; limits: { one: number; all: number; cash: number }
+  } | null
+  returns: { curve: CurvePoint[]; periods: { name: string; pnl: number; pct: number; full: boolean }[]; drawdown_pct: number; worst_pct: number; since: string | null }
+  closed: OwnTrade[]
+  performance: { overall: OwnSummary | null; by_strategy: Record<string, OwnSummary>; by_symbol: Record<string, OwnSummary>; by_month: Record<string, OwnSummary> }
+  differences: { symbol: string; expiration: string | null; right: string; strike: number; ibkr: number; written: number }[]
+}
+export type Entry = {
+  symbol: string; strategy: string; closing: boolean; expiration: string; traded_on: string; contracts: number; price: number; fees: number
+  legs: { right: 'C' | 'P'; side: 1 | -1; strike: number; price: number | null }[]
+}
+export type Transaction = {
+  id: string; at: string; source: 'ibkr' | 'site' | 'screenshot' | 'manual'; status: string; confirmed: boolean
+  action: '' | 'open' | 'close' | 'adjust'; symbol: string; expiration: string | null; contracts: number; strategy: string
+  legs: OwnLeg[]; price: number; cash: number; fees: number; result: number | null
+  context: { last: number | null; iv_rank: number | null; iv: number | null; rsi: number | null; earnings: string | null } | null
+  message: string | null; cancel: boolean; entry: Entry | null; note: string
+}
+export type BotOrder = {
+  id: number; symbol: string; kind: string; status: string; contracts: number; net: number; commission: number
+  legs: { right: 'C' | 'P'; strike: number; quantity: number }[] | null; note: string | null; created_at: string
+}

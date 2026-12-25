@@ -9,10 +9,11 @@ An automated options trading system built on the Option Alpha method (sell overp
 ### Goals
 
 1. Run unattended once per trading day, without a computer at home being on.
-2. Trade a virtual portfolio at realistic prices, and be able to route the same orders to an IBKR paper account.
-3. Explain every trade, and every trade that was *not* taken.
-4. Use one code path for live and backtest, so a backtest tests the real system.
-5. Produce evidence on whether the method makes money before any real money is considered.
+2. **[owner]** First of all, serve the owner's own trading: support decisions, show the portfolio with its risk and returns, and record every trade. The bots are separate from it.
+3. Trade a virtual portfolio at realistic prices, and be able to route the same orders to an IBKR paper account.
+4. Explain every trade, and every trade that was *not* taken.
+5. Use one code path for live and backtest, so a backtest tests the real system.
+6. Produce evidence on whether the method makes money before any real money is considered.
 
 ### Non-goals for version 1
 

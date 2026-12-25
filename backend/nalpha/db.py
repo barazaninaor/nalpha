@@ -238,6 +238,51 @@ class OrderTicket(Base):
     data: Mapped[dict[str, Any]]
 
 
+class ExecutionRow(Base):
+    """One fill in the owner's IBKR account, copied from TWS while it is open."""
+    __tablename__ = "executions"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)  # without the revision number at its end
+    order_id: Mapped[str] = mapped_column(String(24), index=True)  # permanent number of the order in TWS
+    ref: Mapped[str] = mapped_column(String(64))                   # id of the order ticket, if the site sent it
+    at: Mapped[datetime]
+    symbol: Mapped[str] = mapped_column(String(12), index=True)
+    right: Mapped[str] = mapped_column(String(1))                  # C, P, or empty for shares
+    strike: Mapped[float] = mapped_column(Price)
+    expiration: Mapped[date | None] = mapped_column(Date)
+    multiplier: Mapped[int]
+    quantity: Mapped[int]                                          # positive when bought
+    price: Mapped[float] = mapped_column(Price)
+    fee: Mapped[float] = mapped_column(Money)
+    realized: Mapped[float] = mapped_column(Money)                  # IBKR's result, only on a closing fill
+
+
+class JournalRow(Base):
+    """A trade the owner wrote down, by hand or from a picture. It sends nothing."""
+    __tablename__ = "journal"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    created_at: Mapped[datetime]
+    source: Mapped[str] = mapped_column(String(12))  # screenshot or manual
+    data: Mapped[dict[str, Any]]
+
+
+class NoteRow(Base):
+    """What the owner wrote about one transaction, from any source."""
+    __tablename__ = "trade_notes"
+    key: Mapped[str] = mapped_column(String(40), primary_key=True)
+    text: Mapped[str] = mapped_column(String(2000))
+    updated_at: Mapped[datetime]
+
+
+class OwnerSnapshot(Base):
+    """The owner's IBKR account at the end of a day on which TWS was connected."""
+    __tablename__ = "owner_snapshots"
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    size: Mapped[float] = mapped_column(Money)
+    cash: Mapped[float] = mapped_column(Money)
+    at_risk: Mapped[float] = mapped_column(Money)
+    benchmark: Mapped[float | None] = mapped_column(Price)
+
+
 class BacktestRun(Base):
     __tablename__ = "backtest_runs"
     id: Mapped[int] = mapped_column(primary_key=True)

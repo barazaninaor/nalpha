@@ -36,6 +36,8 @@ def stock(symbol, position):
 
 class Tws:
     """An account kept in shekels, and late prices for every contract except the strike 999."""
+    fills = ()
+
     def __init__(self, accounts=("DTEST1",)):
         self.accounts, self.held, self.open, self.types = accounts, [option("SPY", "P", 500, -1, 300)], 0, []
 
@@ -47,6 +49,13 @@ class Tws:
             ("NetLiquidation", "36000", "ILS"), ("TotalCashValue", "18000", "ILS"),
             ("AvailableFunds", "7200", "ILS"),
             ("ExchangeRate", "3.6", "USD"), ("ExchangeRate", "1", "ILS"))]
+
+    def portfolio(self, _):
+        return [Fake(contract=Fake(**vars(p.contract), currency="USD"), position=p.position, marketPrice=2.5,
+                     marketValue=250 * p.position, averageCost=p.avgCost, unrealizedPNL=50) for p in self.held]
+
+    def reqExecutions(self):
+        return self.fills
 
     def positions(self, _):
         return self.held

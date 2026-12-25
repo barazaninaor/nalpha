@@ -3,7 +3,11 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isLoggedIn, logOut } from '../api'
 
 const YEAR = new Date().getFullYear()
-const LINKS = ['Dashboard', 'Screener', 'Calculator', 'Scanner', 'Portfolio', 'Agents', 'Backtest', 'Bots', 'Strategy']
+/** The owner's own tools, and apart from them everything of the bots and agents. */
+const GROUPS: [title: string, links: [name: string, path: string][]][] = [
+  ['User Tools', [['Dashboard', '/dashboard'], ['Portfolio', '/portfolio'], ['Transactions', '/transactions'], ['Screener', '/screener'], ['Calculator', '/calculator']]],
+  ['Bots & Agents', [['Dashboard', '/bots/dashboard'], ['Portfolio', '/bots/portfolio'], ['Transactions', '/bots/transactions'], ['Scanner', '/scanner'], ['Agents', '/agents'], ['Bots', '/bots'], ['Backtest', '/backtest'], ['Strategy', '/strategy']]],
+]
 
 export const Layout = () => {
   const [open, setOpen] = useState(false)
@@ -20,7 +24,12 @@ export const Layout = () => {
           <span /><span /><span />
         </button>
         <div className={`menu ${open ? 'open' : ''}`} onClick={() => setOpen(false)}>
-          {loggedIn && LINKS.map((name) => <NavLink key={name} to={`/${name.toLowerCase()}`}>{name}</NavLink>)}
+          {loggedIn && <div className="groups">{GROUPS.map(([title, links]) => (
+            <div key={title} className="group" role="group" aria-label={title}>
+              <span className="group-title">{title}</span>
+              <div>{links.map(([name, path]) => <NavLink key={path} to={path} end={path === '/bots'}>{name}</NavLink>)}</div>
+            </div>
+          ))}</div>}
           {loggedIn
             ? <button className="pill" onClick={logOut}>Log Out</button>
             : <Link className="pill" to="/login">Log In</Link>}

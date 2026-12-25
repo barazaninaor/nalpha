@@ -16,7 +16,7 @@ export type Order = {
 export const ACTIVE = ['waiting', 'sending', 'working']
 
 /** Loads again and again, at a pace that can depend on the newest answer. */
-const usePolled = <T,>(path: string | null, pace: (data: T | undefined) => number) => {
+export const usePolled = <T,>(path: string | null, pace: (data: T | undefined) => number) => {
   const found = useApi<T>(path)
   const { data, error, reload } = found
   const wait = pace(data)

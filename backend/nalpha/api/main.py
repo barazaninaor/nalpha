@@ -18,18 +18,20 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from nalpha import chain, chart, feed, trial
+from nalpha import chain, chart, feed, journal, portfolio, trial
 from nalpha import orders as desk
 from nalpha.agents import performance
 from nalpha.agents.position_manager import PositionManager
 from nalpha.api.auth import current_user, get_db, login
 from nalpha.api.clock import keep_time
-from nalpha.config import cors_origins, strategy
+from nalpha.config import cors_origins, screener_symbols, strategy
 from nalpha.db import (
     AgentReport,
     BacktestRun,
     Cycle,
     EquitySnapshot,
+    JournalRow,
+    NoteRow,
     OrderRow,
     OrderTicket,
     PositionRow,
@@ -88,6 +90,29 @@ class Ticket(BaseModel):
     legs: list[TicketLeg] = Field(min_length=1, max_length=4)
     contracts: int = Field(ge=1, le=desk.MOST)
     limit: float = Field(gt=-10_000, lt=10_000)  # received for a share, or paid if negative
+
+
+class WrittenLeg(TicketLeg):
+    price: float | None = Field(default=None, ge=0, lt=10_000)
+
+
+class Written(BaseModel):
+    """A trade that already happened. Its price is received for a share, or paid if negative."""
+    source: Literal["screenshot", "manual"]
+    symbol: str = Field(max_length=12)
+    strategy: str = Field(max_length=30)
+    expiration: date
+    closing: bool = False  # only how the form was filled in. What a trade did follows from the ones before it
+    traded_on: date
+    legs: list[WrittenLeg] = Field(min_length=1, max_length=4)
+    contracts: int = Field(ge=1, le=10_000)
+    price: float = Field(gt=-10_000, lt=10_000)
+    fees: float = Field(ge=0, lt=100_000)
+    again: bool = False  # the owner confirmed that the same trade happened twice
+
+
+class Note(BaseModel):
+    text: str = Field(max_length=2000)
 
 
 @app.get("/health")
@@ -278,6 +303,61 @@ def _ticket(order: OrderTicket) -> dict[str, Any]:
             **order.data}
 
 
+def context(db: Session, symbol: str) -> dict[str, Any] | None:
+    """What was known about the symbol when the owner decided, for the record."""
+    row = db.get(ScreenerRow, symbol)
+    return {name: row.row.get(name) for name in ("last", "iv_rank", "iv", "rsi", "earnings")} if row else None
+
+
+@api.get("/owner/portfolio")
+def owner_portfolio(db: Session = Depends(get_db)) -> dict[str, Any]:
+    return portfolio.view(db, utcnow(), chart.close_on)
+
+
+@api.get("/owner/transactions")
+def owner_transactions(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    deals = journal.everything(db)
+    journal.ledger(deals, utcnow().astimezone(feed.NEW_YORK).date(), chart.close_on)
+    notes = {n.key: n.text for n in db.scalars(select(NoteRow))}
+    return [journal.deal_json(d, notes.get(d.id, "")) for d in reversed(deals)]
+
+
+@api.post("/owner/transactions/{key}")
+def write_transaction(key: UUID, body: Written, db: Session = Depends(get_db)) -> dict[str, str]:
+    if body.symbol not in screener_symbols():
+        raise HTTPException(422, "This symbol is not in the Screener")
+    if len({(leg.right, leg.strike) for leg in body.legs}) != len(body.legs):
+        raise HTTPException(422, "Two legs are the same option")
+    if body.traded_on > utcnow().astimezone(feed.NEW_YORK).date():
+        raise HTTPException(422, "The day of the trade is in the future")
+    if body.expiration < body.traded_on:
+        raise HTTPException(422, "The option expired before the day of the trade")
+    data = body.model_dump(mode="json", exclude={"source", "again"}) | {"context": context(db, body.symbol)}
+    try:
+        journal.write(db, str(key), body.source, data, utcnow(), body.again)
+    except journal.AlreadyWritten as error:
+        raise HTTPException(409, str(error)) from error
+    return {"id": str(key)}
+
+
+@api.post("/owner/transactions/{key}/delete")
+def delete_transaction(key: UUID, db: Session = Depends(get_db)) -> dict[str, str]:
+    """Only what was written down. Trades from IBKR and orders from the site stay."""
+    if (row := db.get(JournalRow, str(key))) is None:
+        raise HTTPException(404, "Only a trade that you added can be deleted")
+    db.delete(row)
+    db.commit()
+    return {"id": str(key)}
+
+
+@api.post("/owner/notes/{key}")
+def write_note(key: str, body: Note, db: Session = Depends(get_db)) -> dict[str, str]:
+    if key not in {d.id for d in journal.everything(db)}:
+        raise HTTPException(404, "No such transaction")
+    journal.note(db, key, body.text, utcnow())
+    return {"id": key}
+
+
 @api.get("/ibkr/orders")
 def ibkr_orders(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     return [_ticket(o) for o in db.scalars(select(OrderTicket).order_by(OrderTicket.created_at.desc()).limit(30))]
@@ -285,8 +365,9 @@ def ibkr_orders(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
 
 @api.post("/ibkr/orders/{key}")
 def send_order(key: UUID, ticket: Ticket, db: Session = Depends(get_db)) -> dict[str, Any]:
+    data = ticket.model_dump(mode="json") | {"context": context(db, ticket.symbol)}
     try:
-        return _ticket(desk.submit(db, str(key), ticket.model_dump(mode="json"), utcnow()))
+        return _ticket(desk.submit(db, str(key), data, utcnow()))
     except desk.Refused as error:
         raise HTTPException(409, str(error)) from error
 

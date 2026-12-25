@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useApi } from '../api'
 import { Card, Loading, Table, Title } from '../components/ui'
@@ -17,6 +18,7 @@ export const Bots = () => {
     <>
       <Title note={`Option Alpha's public example bots, tested on the S&P 500 from ${shortDate(run.results.start)} to ${shortDate(run.results.end)}`}>Bots</Title>
       <TrialCard backtest={data.find((b) => b.name === '1:45pm Sandwich, filtered')} />
+      <p>Every bot has its own <Link to="/bots/portfolio">portfolio</Link> and <Link to="/bots/transactions">transactions</Link>.</p>
       <Card title="Read this first" className="notice">
         <ul>
           <li>Index prices and one-day volatility (VIX1D) are real. Option prices are modelled, and same-day options are sensitive to that.</li>

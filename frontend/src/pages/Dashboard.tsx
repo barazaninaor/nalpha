@@ -1,70 +1,52 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { request, useApi } from '../api'
-import { EquityChart } from '../components/EquityChart'
-import { Badge, Card, Loading, Meter, Stat, Title } from '../components/ui'
-import { dateTime, money, percent, signedMoney, signedPercent, tone } from '../format'
-import type { DashboardData } from '../types'
+import { useApi } from '../api'
+import { Attention, OwnerStats, Source } from '../components/Owner'
+import { Card, Loading, Table, Title } from '../components/ui'
+import { dateTime, label, shortDate, signedMoney, titleCase, tone } from '../format'
+import { strategyName, useOwner } from '../owner'
+import { isIdea, lean } from '../screener'
+import type { ScreenerData, Transaction } from '../types'
 
-export const Dashboard = () => {
-  const { data, error, slow, reload } = useApi<DashboardData>('/dashboard')
-  const [message, setMessage] = useState('')
-  if (!data) return <Loading slow={slow} error={error} />
-
-  const act = async (path: string, body: unknown, done: string) => {
-    try {
-      await request(path, body)
-      setMessage(done)
-      reload()
-    } catch (reason) {
-      setMessage((reason as Error).message)
-    }
-  }
-  const cycle = data.last_cycle
+const Ideas = () => {
+  const { data } = useApi<ScreenerData>('/screener')
+  if (!data) return <Card title="Symbols to check"><p>Loading.</p></Card>
+  const ideas = data.rows.filter(isIdea).sort((a, b) => (b.iv_rank ?? 0) - (a.iv_rank ?? 0)).slice(0, 8)
   return (
-    <>
-      <Title note={cycle
-        ? <>Last run {dateTime(cycle.started_at)} <Badge tone={cycle.status === 'failed' ? 'down' : ''}>{cycle.status}</Badge></>
-        : 'The first run has not happened yet'}>Dashboard</Title>
+    <Card title="Symbols to check">
+      {ideas.length ? (
+        <Table head={['Symbol', 'IV Rank', 'Liquidity', 'Chart', 'Earnings']} values={ideas.map((r) => [r.symbol, r.iv_rank, r.liquidity, lean(r), r.earnings])}>
+          {ideas.map((r) => <tr key={r.symbol}><th scope="row"><Link to={`/calculator?symbol=${r.symbol}`}>{r.symbol}</Link></th><td>{r.iv_rank}</td><td>{r.liquidity} of 5</td><td>{titleCase(lean(r) ?? '–')}</td><td>{r.earnings ? shortDate(r.earnings) : '–'}</td></tr>)}
+        </Table>
+      ) : <p>No symbol passes the first filters now.</p>}
+      <p className="muted">These passed the filters of the <Link to="/screener">Screener</Link>, highest IV Rank first. Check each one in the Calculator. This is not advice.</p>
+    </Card>
+  )
+}
 
-      {data.halted && <div className="card notice">New trades are halted. Open positions are still managed.</div>}
+const Latest = () => {
+  const { data } = useApi<Transaction[]>('/owner/transactions')
+  return (
+    <Card title="Latest transactions">
+      {data?.length ? (
+        <Table head={['Time', 'Trade', 'Action', 'Money']} values={data.slice(0, 8).map((r) => [r.at, r.symbol, r.action || r.status, r.cash])}>
+          {data.slice(0, 8).map((r) => <tr key={r.id}><th scope="row">{dateTime(r.at)}</th><td>{r.symbol} {strategyName(r.strategy)}</td><td>{label(r.action || r.status)}</td><td className={r.action ? tone(r.cash) : ''}>{r.action ? signedMoney(r.cash) : '–'}</td></tr>)}
+        </Table>
+      ) : <p>{data ? 'No trades yet.' : 'Loading.'}</p>}
+      <p><Link to="/transactions">Open Transactions</Link></p>
+    </Card>
+  )
+}
 
-      <div className="grid four">
-        <Stat name="Portfolio value" value={money(data.equity)} note={`Started at ${money(data.starting_cash)}`} />
-        <Stat name="Total return" value={signedPercent(data.return_pct, 2)} tone={tone(data.return_pct)}
-          note={`${percent(data.drawdown_pct)} below the peak`} />
-        <Stat name="Open positions" value={data.open_positions} note={<Link to="/portfolio">View Portfolio</Link>} />
-        <Stat name="Earned per day from time" value={signedMoney(data.theta)} tone={tone(data.theta)}
-          note={`${signedMoney(data.vega)} per volatility point`} />
-      </div>
-
-      <Card title="Return since the start">
-        {data.curve.length ? <EquityChart data={data.curve} /> : <p className="muted">The chart starts after the first run in market hours.</p>}
-      </Card>
-
-      <div className="grid two">
-        <Card title="Risk limits">
-          <Meter name="Capital at risk" used={data.risk_pct} limit={data.limits.max_total_risk_pct}
-            text={`${percent(data.risk_pct)} of ${data.limits.max_total_risk_pct}%`} />
-          <Meter name="Market exposure (beta-weighted delta)" used={data.delta_pct} limit={data.limits.max_beta_delta_pct}
-            text={`${signedPercent(data.delta_pct)} of ±${data.limits.max_beta_delta_pct}%`} />
-          <Meter name="Drawdown until new trades stop" used={data.drawdown_pct} limit={data.limits.max_drawdown_pct}
-            text={`${percent(data.drawdown_pct)} of ${data.limits.max_drawdown_pct}%`} />
-        </Card>
-        <Card title="Controls">
-          {cycle?.summary.opened !== undefined && (
-            <p>Last run: {cycle.summary.opened} opened, {cycle.summary.closed} closed, {cycle.summary.rolled} rolled,{' '}
-              {cycle.summary.vetoed} vetoed. <Link to="/agents">See why</Link></p>
-          )}
-          <div className="actions left">
-            <button className="button" onClick={() => act('/cycles', {}, 'Run started. It takes a few minutes. Reload to see the result.')}>Run Now</button>
-            <button className="button plain" onClick={() => act('/halt', { halted: !data.halted }, data.halted ? 'Trading resumed.' : 'New trades halted.')}>
-              {data.halted ? 'Resume Trading' : 'Halt New Trades'}
-            </button>
-          </div>
-          {message && <p role="status" className="muted">{message}</p>}
-        </Card>
-      </div>
-    </>
+/** The owner's day on one page. The bot has its own dashboard. */
+export const Dashboard = () => {
+  const { data, error, slow } = useOwner()
+  if (!data) return <Loading slow={slow} error={error} />
+  return (
+    <div className="own">
+      <Title note={<Source data={data} />}>Dashboard</Title>
+      <OwnerStats data={data} />
+      <Attention data={data} />
+      <div className="grid two"><Ideas /><Latest /></div>
+    </div>
   )
 }

@@ -7,10 +7,11 @@ of them forecast direction reliably, and the page says so.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import numpy as np
+import yfinance as yf
 
 from nalpha.agents.technical import ChartReader, LevelsMapper, TechnicalAnalyst, average_true_range
 from nalpha.chain import NoOptions, remember
@@ -20,7 +21,8 @@ from nalpha.data.yahoo import NEW_YORK, download_bars
 from nalpha.screen import yahoo_name
 
 FIELDS = ("open", "high", "low", "close", "volume")
-SHOWN = {"daily": 130, "weekly": 130}
+_closes: dict[tuple[str, date], float] = {}  # a past close does not change
+SHOWN = {"daily": 1260, "weekly": 520}  # five and ten years. The page starts with the newest part
 NAMES = {"trend_structure": "Trend", "weekly_trend": "Weekly chart", "moving_averages": "Averages",
          "breakout": "Breakout", "gap": "Gap", "volume_confirmation": "Volume", "climax": "Climax candle"}
 FAMILIES = {"trend": "Trend rules", "momentum": "Momentum rules", "pullback": "Pullback rules",
@@ -107,3 +109,15 @@ def chart(symbol: str, load: Callable[..., dict[str, Bars]] = download_bars) -> 
                 "weekly": picture(weekly(bars, today), SHOWN["weekly"], config, close),
                 "reading": read(symbol, bars, config) if len(bars) >= 260 else None}
     return remember(("chart", symbol), ask, "Yahoo did not send the candles. Try again in a minute")
+
+
+def close_on(symbol: str, day: date) -> float | None:
+    """The closing price on a past day, or None if Yahoo does not have it. Decides how an expired option ended."""
+    if (symbol, day) not in _closes:
+        try:
+            # Not adjusted for dividends: an option is settled at the price that really traded.
+            bars = yf.Ticker(yahoo_name(symbol)).history(start=day, end=day + timedelta(days=1), auto_adjust=False)
+            _closes[symbol, day] = float(bars["Close"].iloc[-1])
+        except Exception:  # yfinance raises many unrelated types. It is asked again next time
+            return None
+    return _closes[symbol, day]

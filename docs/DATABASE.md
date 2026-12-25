@@ -1,6 +1,6 @@
 # Database design
 
-PostgreSQL on Neon, in a project used only by Nalpha. Thirteen tables.
+PostgreSQL on Neon, in a project used only by Nalpha. Twenty tables.
 
 ## What deliberately has no table
 
@@ -30,6 +30,10 @@ PostgreSQL on Neon, in a project used only by Nalpha. Thirteen tables.
 | `screener_rows` | one symbol of the Screener page | Slow daily measurements and the newest price are kept apart, so a price update is light |
 | `feed_rows` | the newest account totals and option quotes from TWS, and what the site asked for | The cloud and the home computer meet only here |
 | `order_tickets` | one order the owner approved on the site, with its status | Kept apart from the bot's own `orders` |
+| `executions` | one fill in the owner's IBKR account | TWS shows only the fills of the same day |
+| `journal` | a trade the owner wrote down by hand or from a picture | Trades that did not reach the site through TWS |
+| `trade_notes` | the owner's note about one transaction | The reason behind a decision cannot be found later |
+| `owner_snapshots` | the owner's account value on a day | Returns over time. IBKR does not send the past |
 | `trial_trades` | one day of the live bot trial: traded or skipped, and why | Keeps the trial apart from the portfolio |
 | `backtest_runs` | one backtest with parameters and results | Reproducible research |
 

@@ -1,10 +1,21 @@
 # Nalpha
 
-An automated options trading system with virtual money. It follows Option Alpha's method of selling options when implied volatility is high, always with a defined maximum loss, and uses swing-trading chart analysis to forecast direction.
+A desk for one options trader, and next to it an automated trading system with virtual money. The system follows Option Alpha's method of selling options when implied volatility is high, always with a defined maximum loss, and uses swing-trading chart analysis to forecast direction.
 
 Site: https://barazaninaor.github.io/nalpha/ (login required)
 
 > A research tool, not investment advice. **In the backtest the current method earned 10.6% a year with about half of SPY's volatility, but it lost a little in falling months and has not been through a crash.** See below.
+
+## The Owner's Tools
+
+| Page | What it is for |
+|---|---|
+| Dashboard | The day at a glance: account, trades that need attention, symbols to check |
+| Portfolio | Positions from IBKR with Greeks, chances, risk limits, market tests, returns against SPY, and results of closed trades |
+| Transactions | Every trade once: from IBKR, from this site, from a picture or by hand, with notes |
+| Screener, Calculator | Finding a trade and measuring it before it is sent |
+
+IBKR data arrives only while TWS and `nalpha-live.bat` run on the owner's computer. TWS shows only the fills of the same day, so run it once on every trading day. Returns are counted from the first day it ran. The bots have their own portfolio and transactions, and never mix with these.
 
 ## How it works
 

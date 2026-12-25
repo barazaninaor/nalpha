@@ -2,16 +2,9 @@ import { useRef, useState } from 'react'
 import { request } from '../api'
 import { dateTime, money, shortDate, titleCase } from '../format'
 import { ACTIVE, useOrders, type IbkrState, type Order } from '../ibkr'
+import { legsText, priceText, STATUS } from '../owner'
 import { STRATEGIES, type Leg, type StrategyId } from '../trade'
 import { Table } from './ui'
-
-const STATUS: Record<string, [name: string, tone: string]> = {
-  waiting: ['Waiting for TWS', ''], sending: ['Sending', ''], working: ['Working in TWS', 'accent'], filled: ['Filled', 'up'],
-  cancelled: ['Cancelled', ''], refused: ['Refused', 'down'], expired: ['Not sent', 'down'], unknown: ['Check in TWS', 'down'],
-}
-const legsText = (legs: { right: string; side: number; strike: number }[]) =>
-  legs.map((l) => `${l.side > 0 ? 'Buy' : 'Sell'} ${l.strike}${l.right}`).join(', ')
-const priceText = (value: number) => `${value >= 0 ? 'Receive' : 'Pay'} ${Math.abs(value).toFixed(2)}`
 
 const List = ({ orders, reload }: { orders: Order[]; reload: () => void }) => {
   const [error, setError] = useState('')
