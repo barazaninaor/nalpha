@@ -27,6 +27,7 @@ PostgreSQL on Neon, in a project used only by Nalpha. Thirteen tables.
 | `holdings` | one index fund in the base, with its shares | The base under the option trades |
 | `orders` | one open, close or roll with its fill, or a fund bought or sold | Money trail |
 | `equity_snapshots` | portfolio value and Greeks on a day | Equity curve and drawdown |
+| `screener_rows` | one symbol of the Screener page | Slow daily measurements and the newest price are kept apart, so a price update is light |
 | `trial_trades` | one day of the live bot trial: traded or skipped, and why | Keeps the trial apart from the portfolio |
 | `backtest_runs` | one backtest with parameters and results | Reproducible research |
 

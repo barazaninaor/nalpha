@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
+from collections import Counter
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import date
@@ -11,6 +12,7 @@ from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
@@ -21,7 +23,17 @@ from nalpha.agents.position_manager import PositionManager
 from nalpha.api.auth import current_user, get_db, login
 from nalpha.api.clock import keep_time
 from nalpha.config import cors_origins, strategy
-from nalpha.db import AgentReport, BacktestRun, Cycle, EquitySnapshot, OrderRow, PositionRow, session, utcnow
+from nalpha.db import (
+    AgentReport,
+    BacktestRun,
+    Cycle,
+    EquitySnapshot,
+    OrderRow,
+    PositionRow,
+    ScreenerRow,
+    session,
+    utcnow,
+)
 from nalpha.domain import CREDIT, MULTIPLIER
 from nalpha.service import (
     CycleBusy,
@@ -48,6 +60,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Nalpha API", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CORSMiddleware, allow_origins=cors_origins(), allow_methods=["GET", "POST"],
                    allow_headers=["Authorization", "Content-Type"])
+app.add_middleware(GZipMiddleware, minimum_size=2000)
 
 
 class Credentials(BaseModel):
@@ -200,6 +213,16 @@ def bots(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
 @api.get("/trial")
 def bot_trial(db: Session = Depends(get_db)) -> dict[str, Any]:
     return trial.summary(db)
+
+
+@api.get("/screener")
+def screener(db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Every symbol with its newest numbers, for decisions the owner makes alone."""
+    found = db.execute(select(ScreenerRow.row, ScreenerRow.priced_at, ScreenerRow.source)
+                       .where(ScreenerRow.priced_at.is_not(None)).order_by(ScreenerRow.symbol)).all()
+    newest = max((f.priced_at for f in found), default=None)
+    source = Counter(f.source for f in found).most_common(1)[0][0] if found else None
+    return {"updated_at": newest, "source": source, "rows": [f.row for f in found]}
 
 
 @api.get("/strategy")

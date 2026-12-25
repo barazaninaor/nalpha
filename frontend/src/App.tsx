@@ -8,6 +8,7 @@ import { Home } from './pages/Home'
 import { Login } from './pages/Login'
 import { Portfolio } from './pages/Portfolio'
 import { Scanner } from './pages/Scanner'
+import { Screener } from './pages/Screener'
 import { Strategy } from './pages/Strategy'
 import { RequireLogin } from './components/RequireLogin'
 
@@ -20,6 +21,7 @@ export const App = () => (
         <Route path="login" element={<Login />} />
         <Route element={<RequireLogin />}>
           <Route path="dashboard" element={<Dashboard />} />
+          <Route path="screener" element={<Screener />} />
           <Route path="scanner" element={<Scanner />} />
           <Route path="portfolio" element={<Portfolio />} />
           <Route path="agents" element={<Agents />} />

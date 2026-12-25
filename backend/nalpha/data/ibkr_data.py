@@ -4,8 +4,15 @@ from __future__ import annotations
 import logging
 import os
 from datetime import date
+from typing import Any
 
 log = logging.getLogger(__name__)
+
+
+def iv_history(ib: Any, contract: Any, duration: str = "5 Y", timeout: int = 30) -> dict[date, float]:
+    bars = ib.reqHistoricalData(contract, "", duration, "1 day", "OPTION_IMPLIED_VOLATILITY", True,
+                                timeout=timeout)
+    return {bar.date: float(bar.close) for bar in bars if bar.close and bar.close > 0}
 
 
 def fetch_iv_history(symbols: list[str], duration: str = "5 Y") -> dict[str, dict[date, float]]:
@@ -20,9 +27,7 @@ def fetch_iv_history(symbols: list[str], duration: str = "5 Y") -> dict[str, dic
             for symbol in [s for s in symbols if not result.get(s)]:
                 contract = Stock(symbol, "SMART", "USD")
                 ib.qualifyContracts(contract)
-                bars = ib.reqHistoricalData(contract, "", duration, "1 day", "OPTION_IMPLIED_VOLATILITY", True,
-                                            timeout=30 * (attempt + 1))
-                result[symbol] = {bar.date: float(bar.close) for bar in bars if bar.close and bar.close > 0}
+                result[symbol] = iv_history(ib, contract, duration, 30 * (attempt + 1))
                 log.info("%s: %d days", symbol, len(result[symbol]))
         return result
     finally:

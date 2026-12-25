@@ -203,6 +203,18 @@ class TrialTrade(Base):
     pnl: Mapped[float | None] = mapped_column(Money)
 
 
+class ScreenerRow(Base):
+    """One symbol of the Screener page, for the owner's own decisions. The bot does not read it."""
+    __tablename__ = "screener_rows"
+    symbol: Mapped[str] = mapped_column(String(12), primary_key=True)
+    measured_on: Mapped[date | None] = mapped_column(Date)  # last day of the slow measurements
+    priced_at: Mapped[datetime | None]
+    source: Mapped[str] = mapped_column(String(12))  # yahoo, ibkr, ibkr_late
+    daily: Mapped[dict[str, Any]]  # closes, technical rules, option liquidity, IV and dates
+    quote: Mapped[dict[str, Any]]  # the newest price
+    row: Mapped[dict[str, Any]]    # what the page shows, built from the two above
+
+
 class BacktestRun(Base):
     __tablename__ = "backtest_runs"
     id: Mapped[int] = mapped_column(primary_key=True)

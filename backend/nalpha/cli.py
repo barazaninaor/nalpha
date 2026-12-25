@@ -99,6 +99,27 @@ def trial(_: argparse.Namespace) -> None:
         print(f"Bot trial: {run(db)}")
 
 
+def screener(args: argparse.Namespace) -> None:
+    from nalpha import screen
+    now = datetime.now(UTC)
+    with session() as db:
+        if args.measure and (args.now or trading_hours(now)):
+            print(f"Measured {screen.measure(db, now)} symbols")
+        elif not args.now and not screen.due(db, now):
+            print("Prices are fresh or the market is closed, nothing to do")
+            return
+        try:
+            print(f"New prices for {screen.refresh(db, now)} symbols")
+        except Exception as error:  # Yahoo sometimes refuses, and the next start tries again
+            print(f"No new prices ({type(error).__name__})")
+
+
+def live(_: argparse.Namespace) -> None:
+    from nalpha.live import run
+    logging.getLogger("nalpha").setLevel(logging.INFO)
+    run()
+
+
 def backfill_iv(_: argparse.Namespace) -> None:
     from nalpha.data.ibkr_data import fetch_iv_history
     from nalpha.service import store_iv
@@ -162,6 +183,12 @@ def main() -> None:
     one.set_defaults(run=cycle)
     commands.add_parser("trial", help="open or settle today's trade of the bot trial, if it is time").set_defaults(
         run=trial)
+    page = commands.add_parser("screener", help="bring new prices to the Screener page")
+    page.add_argument("--measure", action="store_true", help="also measure a group of symbols")
+    page.add_argument("--now", action="store_true", help="run even if the market is closed")
+    page.set_defaults(run=screener)
+    feed = commands.add_parser("live", help="feed the Screener from TWS on this computer (read-only)")
+    feed.set_defaults(run=live)
     fill = commands.add_parser("backfill-iv", help="load 5 years of IV from TWS (read-only)")
     fill.set_defaults(run=backfill_iv)
     volume = commands.add_parser("option-volume", help="measure option volume, for all or the named symbols")

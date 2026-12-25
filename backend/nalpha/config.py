@@ -21,6 +21,15 @@ def strategy() -> dict[str, Any]:
         return yaml.safe_load(handle)
 
 
+@lru_cache
+def screener_symbols() -> dict[str, dict[str, Any]]:
+    """Every symbol of the Screener page. `bot` marks the ones the trading system may trade."""
+    with open(BACKEND_DIR / "config" / "symbols.yaml", encoding="utf-8") as handle:
+        extra = yaml.safe_load(handle)["symbols"]
+    return ({s: info | {"bot": True} for s, info in strategy()["universe"].items()}
+            | {s: info | {"bot": False} for s, info in extra.items()})
+
+
 def method_version() -> str:
     """Short fingerprint of the trading rules. It changes with any setting, so results can be told apart."""
     return sha256(json.dumps(strategy(), sort_keys=True).encode()).hexdigest()[:7]

@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { isLoggedIn, logOut } from '../api'
 
 const YEAR = new Date().getFullYear()
-const LINKS = ['Dashboard', 'Scanner', 'Portfolio', 'Agents', 'Backtest', 'Bots', 'Strategy']
+const LINKS = ['Dashboard', 'Screener', 'Scanner', 'Portfolio', 'Agents', 'Backtest', 'Bots', 'Strategy']
 
 export const Layout = () => {
   const [open, setOpen] = useState(false)

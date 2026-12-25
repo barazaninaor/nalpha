@@ -6,6 +6,7 @@
 | API | Render, from `render.yaml` | Free. Sleeps when idle, so the first request can take a minute |
 | Trading runs | GitHub Actions, every 30 minutes in New York market hours | Free for public repositories. GitHub may delay or skip a start, so it is asked every 10 minutes, and the web server on Render also starts runs while it is awake. Whichever comes first runs, the other skips |
 | Bot trial | The same two starters. One look a day from 2:00pm to 2:30pm New York, settled from 4:30pm or on the next trading day | Free |
+| Screener | GitHub Actions, every 15 minutes in market hours: new prices, and full measurements of 70 symbols a run. The web server also refreshes prices while it is awake | Free |
 | Database | Neon PostgreSQL | Free |
 
 ## One-time setup
@@ -18,6 +19,12 @@ After an update that adds a table, run `python -m nalpha.cli init-db` once. It o
 4. **Site address of the API:** if Render assigns a name other than `nalpha-api`, change `VITE_API_URL` in `.github/workflows/deploy-pages.yml`.
 
 GitHub disables scheduled workflows after 60 days without repository activity. Re-enable it in the Actions tab.
+
+## IBKR prices for the Screener (optional, home computer only)
+
+1. In TWS: Global Configuration > API > Settings, enable socket clients. Keep "Read-Only API" on.
+2. Check that `IB_PORT` in `.env` matches the port shown there.
+3. Double-click `nalpha-live.bat` and leave the window open. It waits for TWS, then updates every 15 minutes.
 
 ## IBKR paper trading (optional, home computer only)
 

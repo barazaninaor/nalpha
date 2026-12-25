@@ -111,6 +111,11 @@ class YahooMarket:
                 log.warning("%s %s: no chain (%s)", symbol, expiration, type(error).__name__)
         return self._chains[key]
 
+    def forget(self, symbol: str) -> None:
+        """Free the option chains of a finished symbol, which take most of the memory."""
+        self._chains = {k: v for k, v in list(self._chains.items()) if k[0] != symbol}
+        self._raw = {k: v for k, v in list(self._raw.items()) if k[0] != symbol}
+
     def quote(self, symbol: str, right: str, strike: float, expiration: date) -> Quote | None:
         """One contract, including zero-bid ones, which a nearly worthless short leg often is."""
         quotes, spot = self.quotes(symbol, expiration), self.spot(symbol)

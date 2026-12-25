@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 from nalpha.cli import ran_recently, trading_hours
 from nalpha.db import session
+from nalpha.screen import due
 from nalpha.trial import waiting
 
 log = logging.getLogger(__name__)
@@ -51,6 +52,8 @@ def tick(address: str, now: datetime) -> bool:
             commands.append(["trial"])
         if trading_hours(now) and not ran_recently(db, now):
             commands.append(["cycle", "--trigger", "schedule"])
+        if due(db, now):
+            commands.append(["screener"])
     if not commands or any(t.name == RUN for t in threading.enumerate()):
         return False
     # In its own thread, so a slow run does not stop the visits that keep the server awake.
