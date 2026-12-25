@@ -120,7 +120,8 @@ class Note(BaseModel):
 @app.get("/health")
 def health() -> dict[str, str]:
     running = any(t.name == "clock" for t in threading.enumerate())
-    return {"status": "ok", "clock": "on" if running else "off"}
+    return {"status": "ok", "clock": "on" if running else "off",
+            "version": os.getenv("RENDER_GIT_COMMIT", "local")[:7]}  # shows whether a deployment is live
 
 
 @app.post("/auth/login")
