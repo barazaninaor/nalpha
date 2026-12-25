@@ -43,6 +43,7 @@ def market(config, make_market, monkeypatch):
 def test_cycle_is_saved_and_reloaded_exactly(db, config, market):
     cycle = service.run_cycle(db, "manual", market, SimulatorBroker(config))
     assert cycle.status == "done" and cycle.summary["opened"] >= 1
+    assert len(cycle.summary["method"]) == 7
     portfolio = service.load_portfolio(db)
     snapshot = db.get(EquitySnapshot, date(2026, 6, 12))
     assert portfolio.equity == pytest.approx(snapshot.equity, abs=1)

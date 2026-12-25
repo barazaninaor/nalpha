@@ -1,8 +1,10 @@
 """Settings from the environment (secrets) and from strategy.yaml (thresholds)."""
 from __future__ import annotations
 
+import json
 import os
 from functools import lru_cache
+from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +19,11 @@ load_dotenv(BACKEND_DIR.parent / ".env")
 def strategy() -> dict[str, Any]:
     with open(BACKEND_DIR / "config" / "strategy.yaml", encoding="utf-8") as handle:
         return yaml.safe_load(handle)
+
+
+def method_version() -> str:
+    """Short fingerprint of the trading rules. It changes with any setting, so results can be told apart."""
+    return sha256(json.dumps(strategy(), sort_keys=True).encode()).hexdigest()[:7]
 
 
 def database_url() -> str:

@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from nalpha import risk_report
 from nalpha.agents import performance, validator
 from nalpha.agents.portfolio_manager import PortfolioManager
 from nalpha.agents.technical import candles
@@ -65,13 +66,14 @@ def run(config: dict[str, Any], bars: dict[str, Bars], ivs: dict[str, dict[date,
     days = [d for d in benchmark.days if start <= d <= end and d in ivs[config["benchmark"]]]
     trades: list[Position] = []
     regimes: dict[date, str] = {}
-    equity, market_curve, risk_used = [], [], []
+    equity, market_curve, risk_used, options = [], [], [], []
     for day in days:
         market.set_day(day)
         result = manager.run(market, portfolio)
         regimes[day] = next(r.verdict for r in result.reports if r.agent == "market_regime")
         trades += [o.position for o in result.orders if o.kind == "open" and o.status == "filled"]
         equity.append(portfolio.equity)
+        options.append(sum(p.realized_pnl if p.realized_pnl is not None else p.unrealized_pnl for p in trades))
         risk_used.append(portfolio.risk / portfolio.equity * 100)
         market_curve.append(market.spot(config["benchmark"]))
     values = np.array(equity)
@@ -90,6 +92,7 @@ def run(config: dict[str, Any], bars: dict[str, Bars], ivs: dict[str, dict[date,
         "second_half": curve_metrics(values[half:], days[half:]),
         "halted_on": days[int(np.argmax(halted))].isoformat() if halted.any() else None,
         "average_risk_pct": round(float(np.mean(risk_used)), 1),
+        "risk_report": risk_report.report(values, np.array(options), spy, days, [p.opened_on for p in trades]),
         "open_at_end": len(portfolio.positions),
         "performance": performance.review(trades) | {"by_regime": performance.by_regime(trades, regimes)},
         "validation": validator.review([(p.opened_on, p.realized_pnl) for p in trades
@@ -178,6 +181,15 @@ def experiments(config: dict[str, Any]) -> dict[str, dict[str, Any]]:
         "No direction forecast": neutral,
         "Iron condor, any IV Rank": variant(force_strategy="iron_condor"),
     }
+    # One change each to the current method, chosen before looking at any result.
+    for name, part, change in (
+            ("one new trade a day", "risk", {"max_new_positions_per_day": 1}),
+            ("half size", "risk", {"credit_risk_min_pct": 0.75, "credit_risk_max_pct": 1.5}),
+            ("tighter group limit", "risk", {"max_group_risk_pct": 7.5}),
+            ("held until 1 day left", "management", {"exit_dte": 1}),
+            ("paying the full spread", "execution", {"slippage": 1.0})):
+        result[f"Current method, {name}"] = copy.deepcopy(current)
+        result[f"Current method, {name}"][part].update(change)
     for name in SINGLES:
         result[f"Only {name.replace('_', ' ')}"] = variant(only_strategies=[name])
         result[f"Only {name.replace('_', ' ')}"]["risk"]["max_bought_risk_pct"] = None

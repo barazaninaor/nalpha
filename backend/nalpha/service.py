@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, selectinload
 from nalpha.agents.portfolio_manager import CycleResult, PortfolioManager
 from nalpha.agents.risk import beta_delta
 from nalpha.broker.simulator import Broker, SimulatorBroker
-from nalpha.config import strategy
+from nalpha.config import method_version, strategy
 from nalpha.data.market import Market
 from nalpha.data.yahoo import YahooMarket
 from nalpha.db import (
@@ -178,7 +178,7 @@ def save(db: Session, cycle: Cycle, portfolio: Portfolio, result: CycleResult, m
     cycle.summary = {"opened": filled["open"], "closed": filled["close"] + filled["settle"],
                      "rolled": filled["roll"],
                      "candidates": sum(r.verdict == "candidate" for r in result.reports),
-                     "vetoed": sum(r.verdict == "vetoed" for r in result.reports)}
+                     "vetoed": sum(r.verdict == "vetoed" for r in result.reports), "method": method_version()}
     db.commit()
 
 

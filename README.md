@@ -37,6 +37,11 @@ Decisions are plain rules, all in [`backend/config/strategy.yaml`](backend/confi
 | 45 days, half profit, no base | Unproven | 426 | 82.2% | +3.9% | 7.0% | 4.9% | -0.14% |
 | Base only | Unproven | 0 |  | +27.0% | 7.4% | 6.2% | -0.97% |
 | Base only, no trend rule | Unproven | 0 |  | +44.1% | 8.0% | 8.0% | -1.14% |
+| Current method, one new trade a day | Supported | 288 | 86.5% | +51.0% | 6.4% | 8.2% | -0.70% |
+| Current method, half size | Unproven | 337 | 84.6% | +32.8% | 7.3% | 7.4% | -0.99% |
+| Current method, tighter group limit | Unproven | 337 | 85.5% | +45.6% | 7.4% | 8.2% | -0.88% |
+| Current method, held until 1 day left | Unproven | 304 | 84.9% | +31.9% | 9.3% | 8.5% | -1.01% |
+| Current method, paying the full spread | Unproven | 334 | 85.0% | +44.0% | 7.4% | 8.3% | -0.90% |
 | First method | Rejected | 460 | 56.3% | -10.6% | 16.7% | 8.0% | -0.89% |
 | First method, no stop loss | Rejected | 436 | 63.3% | -1.2% | 14.6% | 7.9% | -0.29% |
 | First method, no limit on buying | Unproven | 745 | 53.2% | +15.0% | 12.4% | 9.4% | -0.42% |
@@ -80,6 +85,9 @@ Falling months is the average monthly result when SPY fell. Idle cash earns noth
 How to read it:
 
 - **The current method (25 days, stop loss only) is the first one the validator supports.** It also earned 8.0% to 11.7% in 13 nearby tests: other strikes, stops and dates, half of the symbols, and double or triple costs. Leaving early hurt every time.
+- **A worse drawdown than 7.4% is likely.** With the same days in another order, 1 case in 20 fell 16% or more, which would also trigger the 15% halt. The longest wait for a new high was 219 days, and 2023 earned only 3.6%.
+- The options and the base are partly linked (correlation 0.37) and both lost on 21% of days.
+- Ten single changes were chosen before testing and run from three start dates: a volatility limit of 20 or 25, a rising 10-day market average, a higher minimum credit, holding longer, half size with 3 or 6 trades a day, one trade a day, a tighter group limit, and paying the full spread. None improved the method in all three, so the rules did not change. With the full spread it still earned 9.4% to 10.1% a year.
 - It has not been through a crash. The same trade on S&P 500 options alone, modelled from VIX, lost 11% in 2020 and 7% in 2022, and earned 4.2% a year since 2016. It was chosen after many tests, so expect less than the table shows.
 - More than half of the current method's return comes from the base. The options added about 4.4% a year and raised volatility from 6.2% to 8.3%.
 - Bear calls lost money in every version, over a period when the market mostly rose. Waiting for a falling market and symbol removed most of that loss. Wide bull puts and wide iron condors made money. More symbols meant more trades, not better ones.
@@ -100,6 +108,8 @@ One contract per trade on 15-minute S&P 500 and VIX1D prices, with modelled opti
 | Opening Range Breakout | Unproven | 574 | 90.8% | +$1,169 | $8,038 |
 | 1:45pm Sandwich | Supported | 789 | 47.3% | +$20,865 | $3,357 |
 | Flat Flyer | Rejected | 713 | 21.5% | -$10,935 | $12,588 |
+
+The price model was compared with a backtest that Option Alpha published for a filtered version of the 1:45pm Sandwich. Win rate and average win and loss were close, but the model earned about 50% too much. Read the results above with that in mind.
 
 Overnight Gamma Scalper needs historical open interest and was not tested.
 

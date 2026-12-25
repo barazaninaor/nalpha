@@ -13,6 +13,34 @@ const outcome = (row: ScannerRow) => {
   return { agent: last, report: row.agents[last] }
 }
 
+/** Reasons that carry a number or a date of their own, so that equal ones can be counted together. */
+const SHARED: [RegExp, string][] = [
+  [/^IV Rank \d+ is below/, 'Options are not expensive enough (IV Rank too low)'],
+  [/^IV Rank is high, but/, 'The symbol already moves more than its options imply'],
+  [/^Bearish, but/, 'Bearish, but the market or the symbol is not falling'],
+  [/^The method does not use/, 'No clear direction, and the method needs one'],
+  [/^Earnings on/, 'Earnings fall inside the planned trade'],
+  [/^(Price|Average volume) .* is below/, 'Not traded actively enough'],
+  [/^Expected value/, 'Expected value is negative after costs'],
+  [/^Credit is only/, 'The credit is too small for the risk'],
+  [/^(Not enough liquid|No liquid)/, 'Not enough liquid options'],
+  [/one contract risks/, 'One contract is larger than the risk limits allow'],
+  [/^(Would push|Stress test)/, 'Too much risk for the whole portfolio'],
+]
+
+/** Where symbols stopped, from the most common reason. */
+const stops = (rows: ScannerRow[]) => {
+  const counts = new Map<string, { agent: string; reason: string; count: number }>()
+  for (const row of rows) {
+    const { agent, report } = outcome(row)
+    if (report.verdict === 'approved') continue
+    const reason = SHARED.find(([pattern]) => pattern.test(report.reasons[0]))?.[1] ?? report.reasons[0]
+    const key = `${agent} ${reason}`
+    counts.set(key, { agent, reason, count: (counts.get(key)?.count ?? 0) + 1 })
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count)
+}
+
 const HEAD = ['Symbol', 'Group', 'Price', 'IV Rank', 'IV / realised', 'Forecast', 'Outcome', 'Reason']
 
 const cells = (row: ScannerRow): Value[] => {
@@ -27,9 +55,18 @@ export const Scanner = () => {
   const [open, setOpen] = useState<string | null>(null)
   if (!data) return <Loading slow={slow} error={error} />
   if (!data.cycle) return <><Title>Scanner</Title><Card><p className="muted">The market has not been scanned yet.</p></Card></>
+  const stopped = stops(data.symbols)
   return (
     <>
       <Title note={`Scan of ${dateTime(data.cycle.started_at)}. Select a symbol to see what each agent said.`}>Scanner</Title>
+      <Card title="Why symbols were not traded">
+        <p>{data.symbols.filter((r) => outcome(r).report.verdict === 'approved').length} of {data.symbols.length} symbols passed every rule. The others stopped here:</p>
+        <Table head={['Reason', 'Agent', 'Symbols']} values={stopped.map((s) => [s.reason, agentName(s.agent), s.count])}>
+          {stopped.map((s) => (
+            <tr key={s.agent + s.reason}><td className="wide">{s.reason}</td><td>{agentName(s.agent)}</td><td>{s.count}</td></tr>
+          ))}
+        </Table>
+      </Card>
       <Card>
         <Table head={HEAD} values={data.symbols.map(cells)} sortBy={HEAD.indexOf('IV Rank')}>
           {data.symbols.map((row) => {

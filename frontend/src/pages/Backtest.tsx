@@ -3,6 +3,7 @@ import { useApi } from '../api'
 import { EquityChart } from '../components/EquityChart'
 import { GoalCard } from '../components/GoalCard'
 import { PerformanceTables } from '../components/PerformanceTables'
+import { RiskReportCards } from '../components/RiskReportCards'
 import { ValidationCard, Verdict } from '../components/Verdict'
 import { Card, Loading, Table, Title } from '../components/ui'
 import { percent, shortDate, signedPercent, tone, verdictRank, titleCase } from '../format'
@@ -66,6 +67,7 @@ export const Backtest = () => {
       </Card>
       <GoalCard results={results} />
       <ValidationCard data={results.validation} />
+      {results.risk_report && <RiskReportCards data={results.risk_report} deepest={results.metrics.max_drawdown_pct} />}
       <PerformanceTables data={results.performance} />
     </>
   )

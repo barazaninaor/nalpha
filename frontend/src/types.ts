@@ -39,7 +39,7 @@ export type CurvePoint = { day: string; nalpha: number; spy: number | null }
 export type Cycle = {
   id: number; day: string; status: string; trigger: string; broker: string; market_open: boolean | null
   started_at: string; finished_at: string | null; error: string | null
-  summary: { opened?: number; closed?: number; rolled?: number; candidates?: number; vetoed?: number }
+  summary: { opened?: number; closed?: number; rolled?: number; candidates?: number; vetoed?: number; method?: string }
 }
 
 export type DashboardData = {
@@ -59,12 +59,26 @@ export type CurveMetrics = {
   total_return_pct: number; cagr_pct: number; max_drawdown_pct: number; volatility_pct: number; sharpe: number
 }
 
+export type Spell = { start: string; end: string; recovered: boolean; days: number; depth_pct: number }
+export type WorstPeriod = { end: string; nalpha_pct: number; spy_pct: number }
+type Sides = { options: number; base: number }
+
+export type RiskReport = {
+  worst: { day: WorstPeriod; week: WorstPeriod; month: WorstPeriod }
+  under_water: { deepest?: Spell; longest?: Spell }
+  reordered: { typical_pct: number; bad_pct: number; simulations: number }
+  parts: { profit: Sides; volatility_pct: Sides; correlation: number | null; both_lost_pct: number }
+  years: { year: number; nalpha_pct: number; spy_pct: number; trades: number }[]
+  days_with_entries_pct: number
+}
+
 export type BacktestRun = {
   id: number; name: string; created_at: string
   results: {
     start: string; end: string; metrics: CurveMetrics; benchmark: CurveMetrics; first_half: CurveMetrics
     second_half: CurveMetrics; average_risk_pct: number; open_at_end: number; halted_on: string | null; performance: Performance; validation: Validation
     falling_months?: { months: number; average_pct: number; market_pct: number; winning_pct: number }
+    risk_report?: RiskReport
     curve: CurvePoint[]; caveats: string[]
   }
 }
