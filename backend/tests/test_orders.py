@@ -198,3 +198,60 @@ def test_the_site_sends_refuses_and_cancels(db):
             assert site.post(f"/ibkr/orders/{uuid4()}/cancel").status_code == 409
     finally:
         app.dependency_overrides.clear()
+
+
+HELD = {("P", 490.0): 2, ("P", 500.0): -2}
+CLOSE = SPREAD | {"closing": True, "limit": -1.2, "tif": "GTC", "legs": [
+    {"right": "P", "side": -1, "strike": 490.0}, {"right": "P", "side": 1, "strike": 500.0}]}
+
+
+def hold(db, tws, held):
+    day = DAY.replace("-", "")
+    feed.put(db, feed.POSITIONS, {"items": [
+        {"symbol": "SPY", "expiration": DAY, "right": r, "strike": k, "quantity": q}
+        for (r, k), q in held.items()]}, NOW)
+    db.commit()
+    tws.positions = lambda account: [
+        Fake(position=q, contract=Fake(secType="OPT", symbol="SPY", right=r, strike=k, multiplier="100",
+                                       lastTradeDateOrContractMonth=day)) for (r, k), q in held.items()]
+
+
+def test_a_position_is_closed_and_the_account_is_read_again(db):
+    tws = Tws()
+    hold(db, tws, HELD)
+    connect(db, free=0)  # closing needs no free cash
+    orders.submit(db, "a", CLOSE, NOW)
+    assert trader(tws).work() == 0
+    order = tws.sent[0].order
+    assert (order.action, float(order.lmtPrice), order.tif, order.totalQuantity) == ("BUY", 1.2, "GTC", 2)
+    assert [leg.action for leg in tws.sent[0].contract.comboLegs] == ["SELL", "BUY"]
+    with pytest.raises(orders.Refused):  # the first order already closes them
+        orders.submit(db, "b", CLOSE | {"contracts": 1}, NOW)
+    tws.sent[0].orderStatus = Fake(status="Filled", filled=2, avgFillPrice=1.15)
+    assert trader(tws).work() == 2 and db.get(OrderTicket, "a").price == -1.15
+
+
+def test_one_held_option_is_sold(db):
+    tws = Tws()
+    hold(db, tws, {("C", 500.0): 1})
+    sale = {"legs": [{"right": "C", "side": -1, "strike": 500.0}], "contracts": 1, "limit": 3}
+    orders.submit(db, "a", CLOSE | sale, NOW)
+    trader(tws).work()
+    assert (tws.sent[0].order.action, tws.sent[0].order.lmtPrice) == ("SELL", 3)
+    tws.sent[0].orderStatus = Fake(status="Filled", filled=1, avgFillPrice=3.1)
+    trader(tws).work()
+    assert db.get(OrderTicket, "a").price == 3.1
+
+
+def test_closing_cannot_open_or_reverse_anything(db):
+    tws = Tws()
+    hold(db, tws, HELD)
+    for change in ({"contracts": 3}, {"legs": LEGS}, {"legs": CLOSE["legs"][:1] * 2}, {"symbol": "QQQ"},
+                   {"legs": [{"right": "C", "side": -1, "strike": 500.0}]}, {"limit": -10.5},
+                   {"legs": CLOSE["legs"][:1], "limit": 1}):
+        with pytest.raises(orders.Refused):
+            orders.submit(db, "a", CLOSE | change, NOW)
+    orders.submit(db, "a", CLOSE, NOW)
+    tws.positions = lambda account: []  # closed in TWS a moment before
+    trader(tws).work()
+    assert not tws.sent and db.get(OrderTicket, "a").status == "refused"

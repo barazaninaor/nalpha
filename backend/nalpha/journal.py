@@ -121,7 +121,7 @@ def _from_ticket(order: OrderTicket) -> Deal:
                 expiration=date.fromisoformat(data["expiration"]), legs=_signed(data, count),
                 cash=price * 100 * count, fees=FEE * len(data["legs"]) * count if done else 0, status=status,
                 extra={"context": data.get("context"), "message": order.message, "cancel": order.cancel,
-                       "wanted": data["contracts"]})
+                       "wanted": data["contracts"], "closing": data.get("closing")})
 
 
 def _from_journal(row: JournalRow) -> Deal:
@@ -275,7 +275,8 @@ def everything(db: Session) -> list[Deal]:
 def deal_json(deal: Deal, note: str) -> dict[str, Any]:
     count = deal.contracts
     # A closing order is named after the trade that it closes.
-    name = shape({leg: -q for leg, q in deal.legs.items()} if deal.action == "close" else deal.legs)
+    closes = deal.action == "close" or (not deal.action and deal.extra.get("closing"))
+    name = shape({leg: -q for leg, q in deal.legs.items()} if closes else deal.legs)
     legs = sorted(deal.legs.items(), key=lambda leg: (leg[0][1], leg[0][0]))
     return {"id": deal.id, "at": deal.at, "source": deal.source, "status": deal.status,
             "confirmed": deal.confirmed, "action": deal.action, "symbol": deal.symbol,

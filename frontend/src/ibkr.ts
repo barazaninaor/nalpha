@@ -10,7 +10,7 @@ export type IbkrLeg = { bid: number | null; ask: number | null; iv: number | nul
 type Answer = { status: 'offline' | 'waiting' | 'ready'; data: { spot: number | null; live: boolean; at: string; legs: Record<string, IbkrLeg> } | null }
 export type Order = {
   id: string; created_at: string; status: string; filled: number; price: number | null; message: string | null; cancel: boolean
-  symbol: string; strategy: string; expiration: string; contracts: number; limit: number
+  symbol: string; strategy: string; expiration: string; contracts: number; limit: number; closing?: boolean; tif?: 'DAY' | 'GTC'
   legs: { right: Right; side: 1 | -1; strike: number }[]
 }
 export const ACTIVE = ['waiting', 'sending', 'working']
@@ -29,7 +29,17 @@ export const usePolled = <T,>(path: string | null, pace: (data: T | undefined) =
 }
 
 export const useIbkr = () => usePolled<IbkrState>('/ibkr', () => 20_000)
-export const useOrders = () => usePolled<Order[]>('/ibkr/orders', (orders) => (orders?.some((o) => ACTIVE.includes(o.status)) ? 3000 : 30_000))
+const CHANGED = 'nalpha-orders'
+export const ordersChanged = () => window.dispatchEvent(new Event(CHANGED))
+export const useOrders = () => {
+  const found = usePolled<Order[]>('/ibkr/orders', (orders) => (orders?.some((o) => ACTIVE.includes(o.status)) ? 3000 : 30_000))
+  const { reload } = found
+  useEffect(() => {
+    window.addEventListener(CHANGED, reload)
+    return () => window.removeEventListener(CHANGED, reload)
+  }, [reload])
+  return found
+}
 
 /** Quotes and Greeks from TWS for these legs. TWS answers after about ten seconds. */
 export const useIbkrQuotes = (connected: boolean, symbol: string, expiration: string, legs: string) => {

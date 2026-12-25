@@ -211,10 +211,14 @@ main:has(.screener) { max-width: 1600px; }
 .shot label { padding: 5px 14px; font-size: 14px; }
 .shot input[type=file] { display: none; }
 .shot.over { border-style: solid; background: rgb(88 166 255 / 14%); }
-.order { flex-basis: 100%; min-width: 0; padding-top: 12px; border-top: 1px solid var(--line); }
-.order > p { margin: 8px 0; }
-.order .filters label { padding: 0; }
-.order .verdict { margin: 0; }
+.ticket { position: sticky; bottom: 0; z-index: 5; padding: 12px 18px; border: 1px solid var(--accent); border-radius: 8px; background: var(--raised); box-shadow: 0 -6px 20px rgb(0 0 0 / 60%); color: #fff; font-size: 15px; }
+.window-body > .ticket { bottom: -16px; }
+.own .ticket { position: static; box-shadow: none; }
+.ticket p { margin: 8px 0 0; }
+.ticket-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
+.ticket label { color: #fff; font-size: 14px; gap: 3px; }
+.ticket input, .ticket select { width: 130px; min-width: 0; padding: 7px 10px; }
+.transmit { margin-left: auto; padding: 9px 40px; font-size: 17px; }
 .window { width: min(1360px, 97vw); max-width: none; height: 95vh; max-height: none; padding: 0; border: 1px solid #6e7681; border-radius: 10px; background: var(--bg); color: var(--text); }
 .window[open] { display: flex; flex-direction: column; }
 .window::backdrop { background: rgb(0 0 0 / 72%); }
@@ -298,6 +302,8 @@ td.wide { min-width: 260px; white-space: normal; }
   .brand { font-size: 22px; }
   .brand img { width: 40px; height: 40px; }
   .menu-toggle { display: flex; }
+  .ticket { position: static; }
+  .transmit { width: 100%; }
   .menu { display: none; flex-direction: column; width: 100%; padding: 8px 0 20px; }
   .menu.open { display: flex; align-items: flex-start; }
   .group { display: block; }

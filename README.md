@@ -45,7 +45,7 @@ The Screener page is for decisions you make yourself. The system does not act on
 - **Calculator window:** click a symbol to open it. Enter your portfolio and a trade. It fills in real option prices and shows the largest position, the chances, the average result after costs, and what fails. The math is tested in `frontend/tests`.
 - **Charts and direction** in the same window: a weekly and a daily chart, and a reading of the trend, momentum and volume. It describes the chart. In the backtests such tools did not forecast direction.
 - **From IBKR:** with `nalpha-live.bat` running, the window fills in cash, portfolio size, prices and Greeks. A TWS screenshot also works: drop it on the window or paste it. A picture of an order fills in the strategy, expiration, strikes, prices and contracts. The picture is read inside the browser and never uploaded.
-- **Orders:** only trades with a limited loss, only limit orders, only to the paper account in `IB_ACCOUNT`, and only after you approve a summary.
+- **Orders:** the Transmit button sends the order shown above it. Only new trades with a limited loss, or orders that close what the account holds (from Portfolio). Only limit orders, and only to the paper account in `IB_ACCOUNT`.
 - The system itself still trades only the 151 symbols of `strategy.yaml`. The other 338 are in [`backend/config/symbols.yaml`](backend/config/symbols.yaml). No backtest covers them, and leveraged and volatility funds do not suit its rules.
 - IV Rank needs 200 days of IV history. A symbol without it shows an empty cell until IBKR has been connected once.
 

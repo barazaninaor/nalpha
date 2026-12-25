@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { EquityChart } from '../components/EquityChart'
+import { OrderList, Ticket } from '../components/Orders'
 import { Attention, OwnerStats, Source } from '../components/Owner'
 import { Card, Loading, Meter, Table, Title } from '../components/ui'
 import { label, money, percent, shortDate, signedMoney, signedPercent, titleCase, tone } from '../format'
+import { useIbkr, useIbkrQuotes } from '../ibkr'
 import { legText, strategyName, useOwner } from '../owner'
+import type { Right } from '../trade'
 import type { OwnPortfolio, OwnPosition, OwnSummary } from '../types'
 
 const dollars = (value: number | null, none = 'No Limit') => (value === null ? none : money(value))
@@ -40,11 +43,25 @@ const Positions = ({ data }: { data: OwnPortfolio }) => {
             ))}
           </Table>
           <p>{open.opened_for >= 0 ? 'Received' : 'Paid'} {money(Math.abs(open.opened_for))} when opened, fees included. <Link to={`/calculator?symbol=${open.symbol}`}>Open {open.symbol} in the Calculator</Link></p>
+          {closable(open) ? <div className="calc"><h3>Close This Position</h3><ClosePosition position={open} /></div> : <p>{open.expiration ? 'These legs have different sizes. Close them in TWS.' : 'Shares are closed in TWS.'}</p>}
         </>
-      ) : <p className="muted">Choose a symbol to see each leg. Prices and results are from IBKR. The chance and the Greeks are calculated here, and are for the whole position.</p>}
+      ) : <p className="muted">Choose a symbol to see each leg or to close the position. Prices and results are from IBKR. The chance and the Greeks are calculated here, and are for the whole position.</p>}
     </Card>
   )
 }
+
+/** Closes a whole position, or some of its contracts, with one order. */
+const ClosePosition = ({ position: p }: { position: OwnPosition }) => {
+  const { data: state } = useIbkr()
+  const legs = p.legs.map((l) => ({ right: l.right as Right, side: (l.quantity > 0 ? -1 : 1) as 1 | -1, strike: l.strike }))
+  const { quotes } = useIbkrQuotes(Boolean(state?.connected), p.symbol, p.expiration ?? '', legs.map((l) => l.right + l.strike).sort().join(','))
+  const live = legs.map((l) => quotes?.legs[l.right + l.strike])
+  // What the contracts are worth now, for one share of one unit.
+  const worth = p.legs.reduce((sum, l) => sum + Math.sign(l.quantity) * (l.price ?? 0), 0)
+  return <Ticket key={keyOf(p)} symbol={p.symbol} strategy={p.strategy} expiration={p.expiration!} legs={legs} closing net={worth} contracts={p.contracts} most={p.contracts} state={state}
+    quotes={live.map((q) => (q?.bid && q.ask ? { bid: q.bid, ask: q.ask } : undefined))} />
+}
+const closable = (p: OwnPosition) => p.expiration !== null && p.legs.length <= 4 && p.legs.every((l) => l.right && Math.abs(l.quantity) === p.contracts)
 
 const Returns = ({ data: { returns } }: { data: OwnPortfolio }) => (
   <Card title="Returns">
@@ -148,6 +165,7 @@ export const Portfolio = () => {
       <OwnerStats data={data} />
       <Attention data={data} />
       <Positions data={data} />
+      <OrderList />
       <Risk data={data} />
       <Returns data={data} />
       <Closed data={data} />

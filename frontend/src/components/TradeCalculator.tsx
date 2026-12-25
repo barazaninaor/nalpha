@@ -10,7 +10,7 @@ import {
 } from '../trade'
 import type { ChartData, Reading, ScreenerRow } from '../types'
 import { Charts, Direction } from './Charts'
-import { Orders } from './Orders'
+import { OrderList, Ticket } from './Orders'
 import { Screenshot } from './Screenshot'
 import { Card, Stat, Table } from './ui'
 
@@ -165,7 +165,7 @@ export const TradeCalculator = ({ symbol, row }: { symbol: string; row: Screener
   const [message, setMessage] = useState<ReactNode>(null)
   const [undated, setUndated] = useState(false) // the last picture had no usable expiration
   /** What the last picture said about the order. `at` makes the order form start again for each picture. */
-  const [asked, setAsked] = useState<{ at: number; contracts?: number; limit?: number; review: boolean }>({ at: 0, review: false })
+  const [asked, setAsked] = useState<{ at: number; contracts?: number; limit?: number }>({ at: 0 })
   const { data: state } = useIbkr()
   const picture = useApi<ChartData>(`/chart/${symbol}`)
   const dates = useApi<string[]>(`/options/${symbol}`)
@@ -220,7 +220,7 @@ export const TradeCalculator = ({ symbol, row }: { symbol: string; row: Screener
     setTyped(NOTHING)
     setShot([])
     setMessage(null)
-    setAsked({ at: Date.now(), review: false })
+    setAsked({ at: Date.now() })
   }
   const pickDay = (value: string) => {
     setDay(value)
@@ -264,7 +264,6 @@ export const TradeCalculator = ({ symbol, row }: { symbol: string; row: Screener
       } else warn.push(found.expiration ? `The expiration ${shortDate(found.expiration)} in the picture is not in the list of ${symbol}. Choose it yourself.` : 'No expiration was found in the picture. Choose it yourself.')
     }
     if (trade) {
-      const dated = Boolean(found.expiration && (listed.includes(found.expiration) || !listed.length))
       setStrategy(trade.id)
       setShot([])
       const read = trade.legs.map((l) => ownOf(l))
@@ -272,10 +271,10 @@ export const TradeCalculator = ({ symbol, row }: { symbol: string; row: Screener
       const priced = found.limit !== undefined || trade.legs.every((l) => l.price !== undefined)
       if (!priced) warn.push('No price was found in the picture, so the prices are from the market.')
       if (!found.tickers.length) warn.push(`No symbol was found in the picture. Make sure it is ${symbol}.`)
-      setAsked({ at: Date.now(), contracts: found.contracts, limit: found.limit, review: dated && priced && found.tickers.length > 0 })
+      setAsked({ at: Date.now(), contracts: found.contracts, limit: found.limit })
       said.push(`a ${titleCase(STRATEGIES[trade.id].name)}, strikes ${[...new Set(trade.legs.map((l) => l.strike))].join(' / ')}${found.contracts ? `, ${found.contracts} contract${found.contracts > 1 ? 's' : ''}` : ''}${found.limit !== undefined ? `, limit ${found.limit.toFixed(2)}` : ''}${read.some((o) => o.delta !== undefined) ? ', Greeks' : ''}`)
     }
-    setMessage(said.length ? <><span className="up">Found {said.join('; ')}.</span>{warn.map((w) => <b key={w} className="down"> {w}</b>)} Check every number against the picture before you approve.</>
+    setMessage(said.length ? <><span className="up">Found {said.join('; ')}.</span>{warn.map((w) => <b key={w} className="down"> {w}</b>)} Check every number against the picture before you transmit.</>
       : found.legs.length ? <span className="down">{found.legs.length} option{found.legs.length > 1 ? 's were' : ' was'} found, but together they are not one of the strategies here.</span>
         : <span className="down">No option data was found. Crop the picture to the order or the table, and include the header row of a table.</span>)
   }
@@ -312,12 +311,7 @@ export const TradeCalculator = ({ symbol, row }: { symbol: string; row: Screener
         if (value.size !== account.size || value.cash !== account.cash || value.atRisk !== account.atRisk) setOwn(true)
       }} />
       <Card title={<>The Trade <span className="accent">· {symbol} {row?.name}</span></>} className="calc">
-        <Screenshot onRead={onRead} message={message} text="An order fills in the strategy, expiration, strikes, prices and contracts. An option chain or the account window also works.">
-          {typeof result === 'string' || !spot ? <p className="muted">{waiting ? 'Loading option prices.' : result as string}</p>
-            : <Orders key={`${strategy}|${expiration}|${strikes.join()}|${asked.at}`} symbol={symbol} strategy={strategy} expiration={expiration} legs={final} net={result.net} loss={result.maxLoss - result.fees}
-              most={size?.contracts ?? 0} open={board?.open ?? true} state={state} asked={asked}
-              warnings={[...(legs.some((l) => l.odd) ? ['A price here is very different from Yahoo. Check it.'] : []), ...(result.value <= 0 ? ['By these numbers the trade loses money on average.'] : [])]} />}
-        </Screenshot>
+        <Screenshot onRead={onRead} message={message} text="An order fills in the strategy, expiration, strikes, prices and contracts. An option chain or the account window also works." />
         <div className="filters">
           <label>Strategy
             <select value={strategy} onChange={(e) => {
@@ -379,9 +373,18 @@ export const TradeCalculator = ({ symbol, row }: { symbol: string; row: Screener
           <li>The chances and the average assume that you hold to expiration, and that the symbol moves as much as you expect. They are estimates, not a forecast.</li>
           <li>With an expected movement equal to IV, almost every trade averages a small loss, because of the costs. A seller needs calmer days than the options expect, and a buyer needs wilder ones.</li>
           <li>A high chance of profit is not a good trade by itself. A spread that wins 80% of the time still loses money if the losses are more than four times the wins.</li>
-          <li>Only strategies with a limited loss are here. Nothing on this page is advice, and an order leaves only after you approve its summary.</li>
+          <li>Only strategies with a limited loss are here. Nothing on this page is advice, and an order leaves only when you press Transmit.</li>
         </ul>
       </Card>
+      <OrderList />
+      {typeof result === 'string' || !spot ? <div className="ticket ticket-fields"><p>{waiting ? 'Loading option prices.' : result as string}</p><button className="button transmit" disabled>Transmit</button></div>
+        : <Ticket key={`${strategy}|${expiration}|${strikes.join()}|${asked.at}`} symbol={symbol} strategy={strategy} expiration={expiration} legs={final}
+          quotes={legs.map((l) => l.from)} net={result.net / 100} loss={(limit) => result.maxLoss - result.fees + result.net - limit * 100}
+          state={state} contracts={asked.contracts} limit={asked.limit} warnings={(contracts) => [
+            ...(contracts > (size?.contracts ?? 0) ? [`This is above your own limit of ${size?.contracts ?? 0} contract${size?.contracts === 1 ? '' : 's'}.`] : []),
+            ...(legs.some((l) => l.odd) ? ['A price here is very different from Yahoo. Check it.'] : []),
+            ...(result.value <= 0 ? ['By these numbers the trade loses money on average.'] : [])]}
+          note={board && !board.open ? 'The market looks closed. TWS keeps the order for the next trading day.' : ''} />}
     </>
   )
 }

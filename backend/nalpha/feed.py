@@ -141,6 +141,10 @@ def _day(text: str) -> date | None:
     return datetime.strptime(text[:8], "%Y%m%d").date() if len(text or "") >= 8 else None
 
 
+def day_of(contract: Any) -> date | None:
+    return _day(contract.lastTradeDateOrContractMonth)
+
+
 def read_positions(ib: Any) -> list[dict[str, Any]]:
     """Every open position with IBKR's own price and result. Only options and shares in dollars."""
     found = []

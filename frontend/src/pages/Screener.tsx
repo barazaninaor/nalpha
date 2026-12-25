@@ -137,7 +137,7 @@ export const Screener = () => {
           <span className="muted">{shown.length} of {data.rows.length} symbols</span>
         </div>
         {shown.length === 0 ? <p className="muted">No symbol passes these filters.</p> : (
-          <Table head={HEAD} values={shown.map(cells)}>
+          <Table head={HEAD} sortBy={HEAD.indexOf('IV Rank')} values={shown.map(cells)}>
             {shown.map((r) => (
               <tr key={r.symbol} className={r.symbol === chosen ? 'selected' : ''}>
                 <th scope="row" className="name">

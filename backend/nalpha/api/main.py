@@ -90,6 +90,8 @@ class Ticket(BaseModel):
     legs: list[TicketLeg] = Field(min_length=1, max_length=4)
     contracts: int = Field(ge=1, le=desk.MOST)
     limit: float = Field(gt=-10_000, lt=10_000)  # received for a share, or paid if negative
+    closing: bool = False
+    tif: Literal["DAY", "GTC"] = "DAY"  # until the end of the day, or until it is cancelled
 
 
 class WrittenLeg(TicketLeg):

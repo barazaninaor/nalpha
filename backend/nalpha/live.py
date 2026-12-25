@@ -127,7 +127,8 @@ def session_with_tws(ib: Any, trader: orders.Trader) -> None:
             looked, with_account = clock, clock - shown >= ACCOUNT
             shown = clock if with_account else shown
             feed.serve(ib, datetime.now(UTC), with_account)
-            trader.work()
+            if trader.work():
+                shown = -float("inf")  # an order was filled, so read the account and the fills right away
 
     answer()
     while ib.isConnected():

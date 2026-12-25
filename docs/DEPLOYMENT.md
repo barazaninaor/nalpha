@@ -26,11 +26,12 @@ GitHub disables scheduled workflows after 60 days without repository activity. R
 2. Check that `IB_PORT` in `.env` matches the port shown there.
 3. Double-click `nalpha-live.bat` and leave the window open. It waits for TWS, loads IV history, and brings live prices if the login has them.
 
-### Your own orders from the Calculator window
+### Your own orders with the Transmit button
 
 1. In `.env`, set `IB_ACCOUNT` to your paper account for orders, and `IB_READ_ACCOUNT` to the account whose cash and size the site may show.
 2. In TWS, turn "Read-Only API" off.
-3. Keep `nalpha-live.bat` running. The site stores an approved order in the database, and this program passes it to TWS.
+3. Keep `nalpha-live.bat` running. Transmit stores the order in the database, and this program passes it to TWS within a few seconds.
+4. To open a trade, click a symbol in the Screener and press Transmit. To close one, choose it in Portfolio and press Transmit there. A closing order can only reduce what the account holds.
 
 An order is refused unless the port is a paper port and the only account in that TWS session equals `IB_ACCOUNT`. An order that waits more than a minute expires and is not sent.
 
