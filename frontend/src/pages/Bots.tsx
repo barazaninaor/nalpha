@@ -49,12 +49,12 @@ export const Bots = () => {
         <div className="chart">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={run.results.curve} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-              <CartesianGrid stroke="#34546e" vertical={false} />
-              <XAxis dataKey="day" tickFormatter={shortDate} minTickGap={60} stroke="#c6d3df" fontSize={12} tickLine={false} />
-              <YAxis tickFormatter={(v: number) => money(v)} stroke="#c6d3df" fontSize={12} width={76} tickLine={false} axisLine={false} />
+              <CartesianGrid stroke="#30363d" vertical={false} />
+              <XAxis dataKey="day" tickFormatter={shortDate} minTickGap={60} stroke="#b1bac4" fontSize={12} tickLine={false} />
+              <YAxis tickFormatter={(v: number) => money(v)} stroke="#b1bac4" fontSize={12} width={76} tickLine={false} axisLine={false} />
               <Tooltip labelFormatter={(day) => shortDate(String(day))} formatter={(value) => signedMoney(Number(value))}
-                contentStyle={{ background: '#0e2538', border: '1px solid #4f7896', borderRadius: 8 }} />
-              <Line name="Result" dataKey="pnl" stroke="#00d2ff" strokeWidth={2} dot={false} isAnimationActive={false} />
+                contentStyle={{ background: '#161b22', border: '1px solid #30363d', borderRadius: 8 }} />
+              <Line name="Result" dataKey="pnl" stroke="#58a6ff" strokeWidth={2} dot={false} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>
