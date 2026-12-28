@@ -32,6 +32,7 @@ from nalpha.db import (
     utcnow,
 )
 from nalpha.domain import MULTIPLIER, Holding, Leg, Portfolio, Position
+from nalpha.iv_history import past_year
 from nalpha.quant import black_scholes as bs
 
 log = logging.getLogger(__name__)
@@ -92,9 +93,8 @@ def save_position(db: Session, position: Position) -> PositionRow:
 
 
 def iv_histories(db: Session, today: date) -> dict[str, np.ndarray]:
-    rows = db.execute(select(IvHistory.symbol, IvHistory.iv)
-                      .where(IvHistory.day >= today - timedelta(days=366), IvHistory.day < today)
-                      .order_by(IvHistory.symbol, IvHistory.day))
+    year = past_year(today).c
+    rows = db.execute(select(year.symbol, year.iv).order_by(year.symbol, year.day))
     series: dict[str, list[float]] = {}
     for symbol, iv in rows:
         series.setdefault(symbol, []).append(iv)

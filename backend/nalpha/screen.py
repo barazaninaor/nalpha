@@ -26,6 +26,7 @@ from nalpha.data.market import Bars
 from nalpha.data.yahoo import YahooMarket
 from nalpha.db import IvHistory, ScreenerRow
 from nalpha.domain import Quote
+from nalpha.iv_history import past_year
 from nalpha.quant import indicators, volatility
 
 log = logging.getLogger(__name__)
@@ -136,9 +137,9 @@ def yahoo_quotes(symbols: list[str], now: datetime) -> dict[str, dict[str, Any]]
 
 def iv_ranges(db: Session, today: date, least_days: int) -> dict[str, list[float]]:
     """The lowest and highest IV of the past year, only for symbols with enough history for an IV Rank."""
-    rows = db.execute(select(IvHistory.symbol, func.min(IvHistory.iv), func.max(IvHistory.iv))
-                      .where(IvHistory.day >= today - timedelta(days=366), IvHistory.day < today)
-                      .group_by(IvHistory.symbol).having(func.count() >= least_days))
+    year = past_year(today).c
+    rows = db.execute(select(year.symbol, func.min(year.iv), func.max(year.iv))
+                      .group_by(year.symbol).having(func.count() >= least_days))
     return {symbol: [low, high] for symbol, low, high in rows}
 
 

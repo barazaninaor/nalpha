@@ -104,9 +104,9 @@ def load_history(ib: Any, contracts: dict[str, Any], today: date, until: float,
         if symbol in contracts and (values := iv_history(ib, contracts[symbol])):
             with session() as db:
                 store_iv(db, {symbol: values}, "ibkr")
-                year = [iv for day, iv in values.items() if today - timedelta(days=366) <= day < today]
-                if (stored := db.get(ScreenerRow, symbol)) and len(year) >= least:
-                    stored.daily = stored.daily | {"iv": values[max(values)], "iv_range": [min(year), max(year)]}
+                year = screen.iv_ranges(db, today, least).get(symbol)
+                if (stored := db.get(ScreenerRow, symbol)) and year:
+                    stored.daily = stored.daily | {"iv": values[max(values)], "iv_range": year}
                     stored.row = screen.build_row(symbol, screener_symbols()[symbol], stored.daily, stored.quote)
                 db.commit()
             loaded += 1
