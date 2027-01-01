@@ -40,7 +40,8 @@ Decisions are plain rules, all in [`backend/config/strategy.yaml`](backend/confi
 
 The Screener page is for decisions you make yourself. The system does not act on it. You can send your own orders from it, but only to one IBKR paper account.
 
-- **489 symbols** with price, day change, option liquidity, beta, IV Rank, RSI, a count of 26 technical rules, returns, and earnings and ex-dividend dates. Filters, presets, sorting by any column, and a watchlist.
+- **489 symbols** with price, day change, option liquidity, beta, IV Rank, RSI, a count of 26 technical rules, returns, and earnings and ex-dividend dates. Filters, presets, and sorting by any column.
+- **Watchlists:** several named lists, saved in the account. Each symbol can have a note and a number to wait for (IV Rank, price or RSI). The Dashboard shows which symbols reached theirs.
 - **Three checklists** on top, one per course track: understand the trade, enter it in seven steps, manage and exit. Select a symbol and the steps that data can answer are filled in.
 - **Calculator window:** click a symbol to open it. Enter your portfolio and a trade. It fills in real option prices and shows the largest position, the chances, the average result after costs, and what fails. The math is tested in `frontend/tests`.
 - **Charts and direction** in the same window: a weekly and a daily chart, and a reading of the trend, momentum and volume. It describes the chart. In the backtests such tools did not forecast direction.

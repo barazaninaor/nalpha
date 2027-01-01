@@ -273,6 +273,24 @@ class NoteRow(Base):
     updated_at: Mapped[datetime]
 
 
+class Watchlist(Base):
+    """A named list of symbols the owner follows."""
+    __tablename__ = "watchlists"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(40), unique=True)
+    place: Mapped[int]
+
+
+class WatchItem(Base):
+    """One symbol in a list: why it is there, and the number the owner waits for."""
+    __tablename__ = "watch_items"
+    list_id: Mapped[str] = mapped_column(ForeignKey("watchlists.id"), primary_key=True)
+    symbol: Mapped[str] = mapped_column(String(12), primary_key=True)
+    note: Mapped[str] = mapped_column(String(300))
+    trigger: Mapped[dict[str, Any] | None]  # metric, side and value
+    added_on: Mapped[date] = mapped_column(Date)
+
+
 class OwnerSnapshot(Base):
     """The owner's IBKR account at the end of a day on which TWS was connected."""
     __tablename__ = "owner_snapshots"

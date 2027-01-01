@@ -225,6 +225,16 @@ main:has(.screener) { max-width: 1600px; }
 .window header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 20px; border-bottom: 1px solid var(--line); background: var(--raised); }
 .window header h2 { margin: 0; color: var(--accent); font-size: 22px; }
 .window header span { color: #fff; font-size: 17px; font-weight: 400; }
+.window.small { width: min(860px, 97vw); height: auto; max-height: 90vh; }
+.window.small .card h3 { margin: 0; font-size: 17px; }
+.watch-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.watch-entry { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin-top: 10px; font-size: 15px; }
+.watch-entry label { flex-direction: column; align-items: flex-start; gap: 3px; color: #fff; font-size: 14px; }
+.watch-entry label.wide { flex: 1 1 100%; }
+.watch-entry label.wide input { width: 100%; }
+.watch-entry input[type="number"] { width: 110px; min-width: 0; }
+.watch-entry p { flex: 1 1 100%; margin: 0; }
+.watch .table-wrap { margin-bottom: 20px; }
 .window-body { flex: 1; overflow-y: auto; padding: 16px 20px; }
 .window .card { margin-bottom: 14px; padding: 16px 18px; }
 .window .grid { gap: 14px; margin-bottom: 14px; }

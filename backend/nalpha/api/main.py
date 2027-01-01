@@ -5,20 +5,20 @@ import logging
 import os
 import threading
 from collections import Counter
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import date
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from nalpha import chain, chart, feed, journal, portfolio, trial
+from nalpha import chain, chart, feed, journal, portfolio, trial, watchlists
 from nalpha import orders as desk
 from nalpha.agents import performance
 from nalpha.agents.position_manager import PositionManager
@@ -111,6 +111,29 @@ class Written(BaseModel):
     price: float = Field(gt=-10_000, lt=10_000)
     fees: float = Field(ge=0, lt=100_000)
     again: bool = False  # the owner confirmed that the same trade happened twice
+
+
+Symbol = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9.\-]{0,11}$")]
+ListId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,36}$")]
+
+
+class Trigger(BaseModel):
+    metric: Literal["iv_rank", "price", "rsi"]
+    side: Literal["above", "below"]  # both include the value itself
+    value: float = Field(ge=0, lt=1_000_000)
+
+
+class Watched(BaseModel):
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+    trigger: Trigger | None = None
+
+
+class ListName(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
+class Stars(BaseModel):
+    symbols: list[Symbol] = Field(max_length=2000)
 
 
 class Note(BaseModel):
@@ -312,6 +335,19 @@ def context(db: Session, symbol: str) -> dict[str, Any] | None:
     return {name: row.row.get(name) for name in ("last", "iv_rank", "iv", "rsi", "earnings")} if row else None
 
 
+def _today() -> date:
+    return utcnow().astimezone(feed.NEW_YORK).date()
+
+
+def _changed(db: Session, change: Callable[..., None], *values: Any) -> list[dict[str, Any]]:
+    """Does it and answers with all lists, so the page never shows an old state."""
+    try:
+        change(db, *values)
+    except watchlists.NoList as error:
+        raise HTTPException(409, str(error)) from error
+    return watchlists.view(db)
+
+
 @api.get("/owner/portfolio")
 def owner_portfolio(db: Session = Depends(get_db)) -> dict[str, Any]:
     return portfolio.view(db, utcnow(), chart.close_on)
@@ -359,6 +395,38 @@ def write_note(key: str, body: Note, db: Session = Depends(get_db)) -> dict[str,
         raise HTTPException(404, "No such transaction")
     journal.note(db, key, body.text, utcnow())
     return {"id": key}
+
+
+@api.get("/owner/watchlists")
+def owner_watchlists(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    return watchlists.view(db)
+
+
+@api.post("/owner/watchlists/stars/import")
+def keep_stars(body: Stars, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    """Moves the stars that older versions kept in the browser."""
+    watchlists.keep_stars(db, body.symbols, _today())
+    return watchlists.view(db)
+
+
+@api.post("/owner/watchlists/{key}")
+def name_watchlist(key: ListId, body: ListName, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    return _changed(db, watchlists.name_list, key, body.name)
+
+
+@api.post("/owner/watchlists/{key}/delete")
+def delete_watchlist(key: ListId, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    return _changed(db, watchlists.delete_list, key)
+
+
+@api.post("/owner/watchlists/{key}/symbols/{symbol}")
+def watch(key: ListId, symbol: Symbol, body: Watched, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    return _changed(db, watchlists.put, key, symbol, body.model_dump(exclude_unset=True), _today())
+
+
+@api.post("/owner/watchlists/{key}/symbols/{symbol}/delete")
+def unwatch(key: ListId, symbol: Symbol, db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    return _changed(db, watchlists.remove, key, symbol)
 
 
 @api.get("/ibkr/orders")

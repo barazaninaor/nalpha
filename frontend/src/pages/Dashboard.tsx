@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useApi } from '../api'
 import { Attention, OwnerStats, Source } from '../components/Owner'
 import { Card, Loading, Table, Title } from '../components/ui'
+import { Reached } from '../components/Watchlists'
 import { dateTime, label, shortDate, signedMoney, titleCase, tone } from '../format'
 import { strategyName, useOwner } from '../owner'
 import { isIdea, lean } from '../screener'
@@ -46,6 +47,7 @@ export const Dashboard = () => {
       <Title note={<Source data={data} />}>Dashboard</Title>
       <OwnerStats data={data} />
       <Attention data={data} />
+      <Reached />
       <div className="grid two"><Ideas /><Latest /></div>
     </div>
   )

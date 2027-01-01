@@ -33,6 +33,8 @@ PostgreSQL on Neon, in a project used only by Nalpha. Twenty tables.
 | `executions` | one fill in the owner's IBKR account | TWS shows only the fills of the same day |
 | `journal` | a trade the owner wrote down by hand or from a picture | Trades that did not reach the site through TWS |
 | `trade_notes` | the owner's note about one transaction | The reason behind a decision cannot be found later |
+| `watchlists` | the owner's named lists | A list kept in the browser is lost with it |
+| `watch_items` | one symbol in one list: note, number to wait for, day added | The reason for watching a symbol is forgotten |
 | `owner_snapshots` | the owner's account value on a day | Returns over time. IBKR does not send the past |
 | `trial_trades` | one day of the live bot trial: traded or skipped, and why | Keeps the trial apart from the portfolio |
 | `backtest_runs` | one backtest with parameters and results | Reproducible research |

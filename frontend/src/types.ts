@@ -158,3 +158,7 @@ export type BotOrder = {
   id: number; symbol: string; kind: string; status: string; contracts: number; net: number; commission: number
   legs: { right: 'C' | 'P'; strike: number; quantity: number }[] | null; note: string | null; created_at: string
 }
+
+export type Trigger = { metric: 'iv_rank' | 'price' | 'rsi'; side: 'above' | 'below'; value: number }
+export type Watched = { symbol: string; note: string; trigger: Trigger | null; added_on: string; now: number | null; met: boolean | null }
+export type Watchlist = { id: string; name: string; items: Watched[] }
